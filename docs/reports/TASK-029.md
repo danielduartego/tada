@@ -74,6 +74,6 @@ Status: done. The GitHub scanners are on for `danielduartego/tada`. Four local s
 
 ## Shipped (2026-12-09)
 
-- **Pushed:** see below.
+- **Pushed:** a273d64 (report and status, on top of e065dab with the baseline doc) to https://github.com/danielduartego/tada `main`, directly, as the task says. Push protection let it through.
 - **Deploy:** none. Nothing in Firebase changed.
 - **TaskTracker:** `npm run tracker:sync` ran after this report's last commit.
