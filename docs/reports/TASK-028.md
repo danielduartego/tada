@@ -1,6 +1,6 @@
 # TASK-028: Clean public repo
 
-Status: done. **https://github.com/danielduartego/tada** is public. It starts from one cleaned commit (c27c838): the code, the tests and the process docs, with personal data scrubbed. The old repo is now `danielduartego/tada-archive`, still private and archived. This folder pushes to the new repo, and the old one stays as remote `archive`.
+Status: done. **https://github.com/danielduartego/tada** is public. It starts from one cleaned commit (52c048b): the code, the tests and the process docs, with personal data scrubbed. The old repo is now `danielduartego/tada-archive`, still private and archived. This folder pushes to the new repo, and the old one stays as remote `archive`.
 
 ## 1. Inventory (paths only, no values)
 
@@ -63,7 +63,7 @@ These ran on an export of exactly the committed files (710):
     - My first grep dropped lines containing the GitHub handle, but the export folder's path also contained it, so that filter hid every hit.
     - One term got through: an upper-case constant named after the town in `apps/tv/src/lib/weather.test.ts` (my replacement was case-sensitive). It's now `VALLEY_TOWN`.
     - I reran the grep with relative paths (`git grep`): 0 hits.
-    - The public history was minutes old, so I rebuilt it without that commit and force-pushed. GitHub may keep the unreferenced old commit readable by its hash for a while.
+    - The public history was minutes old, so I rebuilt it without that commit and force-pushed, with Daniel's OK. GitHub may keep the unreferenced old commit readable by its hash for a while.
 - **Full git history scan (`gitleaks detect`, this folder):** the only findings are the test secret above and the two Firebase web-config files (`docs/Admin.txt`, `docs/TV.txt`). Those two were committed once in the old history, which is reachable only from `archive` and the local `archive-main` branch, never from the public repo. Web API keys aren't secret, but Daniel may want to restrict those keys to the app domains in the Google Cloud console.
 - **OCR of every remaining screenshot:**
   - no term hits;
@@ -86,7 +86,7 @@ These ran on an export of exactly the committed files (710):
 ## 4. Published
 
 - I renamed `danielduartego/tada` to `danielduartego/tada-archive`; it's private and now archived.
-- I created **public** `danielduartego/tada` with one commit, `c27c838 TASK-028: Clean public repo`, and turned on private vulnerability reporting.
+- I created **public** `danielduartego/tada` with one commit (now `52c048b TASK-028: Clean public repo`, after the rebuild below) and turned on private vulnerability reporting.
 - **This folder:**
   - `origin` is the new repo and `archive` is the old one;
   - `main` was reset to `origin/main`, and the local branch `archive-main` keeps the old history;
@@ -106,6 +106,6 @@ These ran on an export of exactly the committed files (710):
 
 ## Shipped (2026-12-09)
 
-- **Pushed:** see the commit after this report, on https://github.com/danielduartego/tada `main`.
+- **Pushed:** 3356a2d (this report and status) on top of 52c048b (the clean copy) to https://github.com/danielduartego/tada `main`. The first push (c27c838, ac3ac42) was replaced by a force-push, with Daniel's OK (see section 3).
 - **Deploy:** none (Firebase unchanged).
 - **TaskTracker:** `npm run tracker:sync` ran after this report's last commit.
