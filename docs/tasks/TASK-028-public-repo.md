@@ -1,6 +1,6 @@
 # TASK-028: Clean public repo
 
-Status: in-progress
+Status: done
 Deploy: none
 Spec: Daniel's "trustworthy AI code" plan (docs/STATUS.md 2026-12-09). TaDa becomes the public demo repo; the current repo stays private as the archive.
 
