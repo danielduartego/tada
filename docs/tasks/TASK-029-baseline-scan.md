@@ -1,6 +1,6 @@
 # TASK-029: Baseline security scan
 
-Status: ready
+Status: done
 Deploy: none
 Spec: Daniel's plan step 1: record what the scanners find before changing anything.
 
