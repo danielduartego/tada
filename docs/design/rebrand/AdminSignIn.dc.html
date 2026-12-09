@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Parent app · Sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Lexend:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1B2140}a:hover{color:#555A78}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; position: relative; font-family: 'Lexend', system-ui, sans-serif; color: #1B2140; background: #F4ECDD;">
+
+<div style="height: 100%; display: flex; flex-direction: column; align-items: center; padding: 84px 28px 0; box-sizing: border-box; text-align: center">
+  <div style="display: flex; align-items: center; gap: 12px"><svg role="img" aria-label="TaDa" width="76" height="76" viewBox="0 0 64 64" style="flex: none; display: block"><path d="M9 45a23 23 0 0 1 46 0z" fill="#FFB627"/><circle cx="24.5" cy="35" r="3" fill="#1B2140"/><circle cx="39.5" cy="35" r="3" fill="#1B2140"/><path d="M32 9v7M14.5 16.5l4.5 5M49.5 16.5l-4.5 5" stroke="#FFB627" stroke-width="4.5" stroke-linecap="round" fill="none"/><rect x="3" y="45" width="58" height="6" rx="3" fill="#1B2140"/></svg><span style="font-family: 'Bricolage Grotesque', 'Arial Narrow', system-ui, sans-serif; font-size: 76px; font-weight: 800; letter-spacing: -0.06em; line-height: 1">tada</span></div>
+  <p style="margin: 14px 0 0; font-family: 'Bricolage Grotesque', 'Arial Narrow', system-ui, sans-serif; font-size: 26px; font-weight: 700; letter-spacing: -0.01em">Ready, set, ta-da.</p>
+  <p style="margin: 44px 0 0; font-size: 17px; line-height: 1.45; color: #555A78; max-width: 280px">Sign in to set up your family's TV.</p>
+  <div style="width: 100%; margin-top: 20px"><button type="button" style="font: inherit; border: 0; margin: 0; cursor: pointer;  height: 56px; flex: none; border-radius: 20px; background: #1B2140; color: #FFFAF0; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%">Sign in with Google</button></div>
+  <div aria-hidden="true" style="margin-top: auto; width: 100%; border-bottom: 10px solid #1B2140; border-radius: 0 0 5px 5px; line-height: 0"><svg viewBox="0 0 200 104" width="100%" style="display: block"><path d="M14 104a86 86 0 0 1 172 0z" fill="#FFB627"/><circle cx="74" cy="62" r="7.5" fill="#1B2140"/><circle cx="126" cy="62" r="7.5" fill="#1B2140"/><path d="M86 82q14 11 28 0" fill="none" stroke="#1B2140" stroke-width="6" stroke-linecap="round"/></svg></div>
+  <div style="height: 54px; flex: none"></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

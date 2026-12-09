@@ -1,0 +1,7 @@
+node_modules
+dist
+lib
+coverage
+package-lock.json
+apps/tv/android
+docs

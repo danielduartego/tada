@@ -1,0 +1,359 @@
+rules_version = '2';
+
+// TaDa Firestore rules. See docs/SPEC.md "Security rules" and CLAUDE.md "Data model decisions".
+// Every family-owned document lives under families/{familyId}.
+// Run `npm run test:rules` after every change; never deploy rules that fail it.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Who is asking ----------
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // A parent of the family: has a members/{uid} doc (written only by functions).
+    function isParent(fid) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/families/$(fid)/members/$(request.auth.uid));
+    }
+
+    // A paired TV: custom token claims { role: 'tv', deviceId } from tvSession, AND the
+    // device doc still points at this family, so unlinking takes effect immediately.
+    function isTvToken() {
+      return signedIn()
+        && request.auth.token.get('role', null) == 'tv'
+        && request.auth.token.get('deviceId', null) is string;
+    }
+
+    function isTv(fid) {
+      return isTvToken()
+        && get(/databases/$(database)/documents/devices/$(request.auth.token.deviceId)).data.familyId == fid;
+    }
+
+    function isMember(fid) {
+      return isParent(fid) || isTv(fid);
+    }
+
+    // ---------- Days ----------
+
+    function pad2(n) {
+      return n < 10 ? '0' + string(n) : string(n);
+    }
+
+    function ymdOf(t) {
+      return string(t.year()) + '-' + pad2(t.month()) + '-' + pad2(t.day());
+    }
+
+    // Rules can't resolve the family's IANA timezone, so "today" is any date that is
+    // today somewhere on Earth right now (UTC-12 .. UTC+14).
+    function isToday(dayId) {
+      return dayId in [
+        ymdOf(request.time - duration.value(12, 'h')),
+        ymdOf(request.time),
+        ymdOf(request.time + duration.value(14, 'h'))
+      ];
+    }
+
+    function isDayId(dayId) {
+      return dayId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // The day as it was before this write ({} on create).
+    function oldDay() {
+      return resource == null ? {} : resource.data;
+    }
+
+    // Today's cartoon mix: set once (a list of at most 200), then never changed or removed.
+    function validPlaylist(d, old) {
+      return 'playlist' in old
+        ? ('playlist' in d && d.playlist == old.playlist)
+        : (!('playlist' in d) || (d.playlist is list && d.playlist.size() <= 200));
+    }
+
+    // Videos watched today: append only (arrayUnion), one id per write, at most 50.
+    function validPlayed(d, old) {
+      let before = 'played' in old ? old.played : [];
+      let n = before.size();
+      return (!('played' in d) && !('played' in old))
+        || ('played' in d && d.played is list && d.played.size() <= 50
+            && (d.played == before
+                || (d.played.size() == n + 1
+                    && (n == 0 || d.played[0:n] == before)
+                    && d.played[n] is string
+                    && d.played[n].matches('^[A-Za-z0-9_-]{1,64}$')
+                    && !(d.played[n] in before))));
+    }
+
+    // What a TV may write on days/{today}; mirrors TV_DAY_FIELDS in @tada/shared.
+    function validTvDay() {
+      let d = request.resource.data;
+      let old = oldDay();
+      return d.keys().hasOnly(['kids', 'cartoonOverride', 'cartoonUnlockedAt', 'minutesWatched', 'playlist', 'played', 'gameRounds', 'updatedAt'])
+        && validPlaylist(d, old)
+        && validPlayed(d, old)
+        && (!('kids' in d) || d.kids is map)
+        && (!('cartoonOverride' in d) || d.cartoonOverride in ['unlocked', 'locked'])
+        && (!('cartoonUnlockedAt' in d) || d.cartoonUnlockedAt is timestamp)
+        && (!('updatedAt' in d) || d.updatedAt is timestamp)
+        && (!('minutesWatched' in d)
+            || (d.minutesWatched is int && d.minutesWatched >= 0 && d.minutesWatched <= 1440))
+        // Team Quest rounds finished today (TASK-013).
+        && (!('gameRounds' in d)
+            || (d.gameRounds is int && d.gameRounds >= 0 && d.gameRounds <= 50));
+    }
+
+    // ---------- Family data: cheap shape checks on parent writes ----------
+    // Mirrors the admin forms and @tada/shared (TASK_ICONS, YouTube ids).
+
+    function validKid() {
+      let d = request.resource.data;
+      // KID_COLORS and BUDDY_SHAPES in @tada/shared (the rules test loops over both).
+      return d.name is string && d.name.size() > 0 && d.name.size() <= 30
+        && d.color in ['#E4502F', '#0E8F8A', '#7650C4', '#D99A00']
+        && d.buddy in ['arch', 'squircle', 'triangle', 'flower']
+        // Team Quest name clip (TASK-018): a Storage download URL, who made it, and the
+        // name an automatic clip says (the kidNameVoice function sets that one).
+        && (!('nameAudioUrl' in d)
+            || (d.nameAudioUrl is string && d.nameAudioUrl.size() <= 2048
+                && d.nameAudioUrl.matches('^(https://firebasestorage[.]googleapis[.]com/|http://[^/]+:9199/).*')))
+        && (!('nameAudioBy' in d) || d.nameAudioBy in ['auto', 'parent'])
+        && (!('nameAudioFor' in d) || (d.nameAudioFor is string && d.nameAudioFor.size() <= 30))
+        // The voice of the automatic clip (TASK-020): set by the functions.
+        && (!('nameAudioVoice' in d) || (d.nameAudioVoice is string && d.nameAudioVoice.size() <= 40));
+    }
+
+    function validTask() {
+      let d = request.resource.data;
+      return d.label is string && d.label.size() > 0 && d.label.size() <= 24
+        && d.icon in ['potty', 'dress', 'breakfast', 'teeth', 'hair', 'shoes', 'backpack',
+                      'raincoat', 'boots', 'hat']
+        // A recorded voice clip: its Storage download URL (TASK-010).
+        && (!('audioUrl' in d)
+            || (d.audioUrl is string && d.audioUrl.size() <= 2048
+                && d.audioUrl.matches('^(https://firebasestorage[.]googleapis[.]com/|http://[^/]+:9199/).*')))
+        && (!('audioSeconds' in d)
+            || (d.audioSeconds is number && d.audioSeconds >= 0 && d.audioSeconds <= 11));
+    }
+
+    function validVideo() {
+      return request.resource.data.youtubeId is string
+        && request.resource.data.youtubeId.matches('^[A-Za-z0-9_-]{11}$')
+        && (!('tvError' in request.resource.data) || validVideoError(request.resource.data.tvError));
+    }
+
+    // "Can't play on TV" (TASK-026): YouTube's error code, when, and who found it.
+    function validVideoError(e) {
+      return e is map
+        && e.keys().hasAll(['code', 'at'])
+        && e.keys().hasOnly(['code', 'at', 'by'])
+        && e.code is int && e.code >= 0 && e.code <= 999
+        && e.at is timestamp
+        && (!('by' in e) || e.by in ['tv', 'check']);
+    }
+
+    // A TV may only flag an existing video it couldn't play (nothing else on it).
+    function tvFlagsVideo() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tvError'])
+        && validVideoError(request.resource.data.tvError)
+        && request.resource.data.tvError.at == request.time
+        && request.resource.data.tvError.get('by', null) == 'tv';
+    }
+
+    // Parents set or clear only the secret iCal address (GOOGLE_ICAL_URL in @tada/shared);
+    // lastSyncAt, lastSyncCount and lastSyncError come from the sync function.
+    function validCalendar() {
+      let d = request.resource.data;
+      let before = resource == null ? {} : resource.data;
+      return d.diff(before).affectedKeys().hasOnly(['icalUrl'])
+        && (!('icalUrl' in d)
+            || (d.icalUrl is string && d.icalUrl.size() <= 600
+                && d.icalUrl.matches('^https://calendar[.]google[.]com/calendar/ical/[^/?#\\s]+/[^/?#\\s]+/basic[.]ics$')));
+    }
+
+    function validFamily() {
+      let s = request.resource.data.settings;
+      let m = s.cartoonMinutes;
+      return m is int && m >= 5 && m <= 60
+        // Team Quest (TASK-013): optional; MAX_GAME_ROUNDS_PER_DAY in @tada/shared.
+        && (!('game' in s)
+            || (s.game is map && s.game.keys().hasOnly(['enabled', 'roundsPerDay'])
+                && s.game.enabled is bool
+                && s.game.roundsPerDay is int && s.game.roundsPerDay >= 1 && s.game.roundsPerDay <= 5))
+        // Team Quest host voice (TASK-020): an ElevenLabs voice id (isVoiceId in @tada/shared).
+        && (!('gameVoice' in s)
+            || (s.gameVoice is map && s.gameVoice.keys().hasOnly(['voiceId', 'name'])
+                && s.gameVoice.voiceId is string && s.gameVoice.voiceId.matches('^[A-Za-z0-9]{10,40}$')
+                && (!('name' in s.gameVoice)
+                    || (s.gameVoice.name is string && s.gameVoice.name.size() <= 40))));
+    }
+
+    // Team Quest progress (TASK-013). Rules can't look inside `skills`; the client cleans
+    // it (readProgress). MAX_GAME_SKILLS / MAX_GAME_ROUNDS_TOTAL in @tada/shared.
+    function validGameProgress() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['skills', 'rounds', 'updatedAt'])
+        && (!('skills' in d) || (d.skills is map && d.skills.size() <= 30))
+        && (!('rounds' in d) || (d.rounds is int && d.rounds >= 0 && d.rounds <= 100000))
+        && (!('updatedAt' in d) || d.updatedAt is timestamp);
+    }
+
+    // The Team Quest turn on the TV (TASK-021): families/{fid}/live/game. The TV writes the
+    // turn; `voiceAnswer` (a spoken answer from the phone) comes from parents (answerByVoice).
+    function validVoiceAnswer(v) {
+      return v is map && v.keys().hasOnly(['id', 'turnId', 'option', 'transcript', 'at'])
+        && v.id is string && v.id.size() <= 64
+        && v.turnId is string && v.turnId.size() <= 64
+        && ((v.option is int && v.option >= 0 && v.option <= 3)
+            || v.option in ['notUnderstood', 'dailyLimit'])
+        && v.transcript is string && v.transcript.size() <= 300
+        && v.at is timestamp;
+    }
+
+    // The TV's judgement of a voice answer (TASK-023), for the phone's "Right!" / "Try again".
+    function validVoiceResult(r) {
+      return r is map && r.keys().hasOnly(['answerId', 'right'])
+        && r.answerId is string && r.answerId.size() <= 64
+        && r.right is bool;
+    }
+
+    function validLiveGame() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['active', 'turnId', 'kidId', 'kidName', 'title', 'question',
+                               'removed', 'updatedAt', 'voiceAnswer', 'voiceResult'])
+        && d.active is bool
+        && (!('turnId' in d) || (d.turnId is string && d.turnId.size() <= 64))
+        && (!('kidId' in d) || (d.kidId is string && d.kidId.size() <= 64))
+        && (!('kidName' in d) || (d.kidName is string && d.kidName.size() <= 30))
+        && (!('title' in d) || (d.title is string && d.title.size() <= 80))
+        && (!('question' in d) || d.question is map)
+        && (!('removed' in d) || (d.removed is list && d.removed.size() <= 4))
+        && (!('updatedAt' in d) || d.updatedAt is timestamp)
+        && (!('voiceAnswer' in d) || validVoiceAnswer(d.voiceAnswer))
+        && (!('voiceResult' in d) || validVoiceResult(d.voiceResult));
+    }
+
+    // A TV never sets a voice answer: it keeps the one there, or drops it (a new turn).
+    function tvKeepsVoiceAnswer() {
+      let d = request.resource.data;
+      return !('voiceAnswer' in d)
+        || (resource != null && 'voiceAnswer' in resource.data
+            && d.voiceAnswer == resource.data.voiceAnswer);
+    }
+
+    // ---------- Family data ----------
+
+    match /families/{fid} {
+      // Created only by functions (createFamily). Parents edit settings; nobody deletes.
+      allow read: if isMember(fid);
+      allow update: if isParent(fid) && validFamily();
+
+      match /kids/{kidId} {
+        allow read: if isMember(fid);
+        allow create, update: if isParent(fid) && validKid();
+        allow delete: if isParent(fid);
+      }
+
+      match /tasks/{taskId} {
+        allow read: if isMember(fid);
+        allow create, update: if isParent(fid) && validTask();
+        allow delete: if isParent(fid);
+      }
+
+      match /videos/{videoId} {
+        allow read: if isMember(fid);
+        allow create, update: if isParent(fid) && validVideo();
+        allow update: if isTv(fid) && tvFlagsVideo();
+        allow delete: if isParent(fid);
+      }
+
+      match /days/{dayId} {
+        allow read: if isMember(fid);
+        allow write: if isParent(fid) && isDayId(dayId);
+        // A TV writes only today's doc, only its own fields, and never deletes.
+        allow create, update: if isTv(fid) && isToday(dayId) && validTvDay();
+      }
+
+      // Team Quest progress, one doc per kid. TVs save it after each turn, only for a kid of
+      // their family, and never delete it; parents may also reset (delete) it.
+      match /gameProgress/{kidId} {
+        allow read: if isMember(fid);
+        allow create, update: if validGameProgress()
+          && (isParent(fid)
+              || (isTv(fid) && exists(/databases/$(database)/documents/families/$(fid)/kids/$(kidId))));
+        allow delete: if isParent(fid);
+      }
+
+      // Team Quest host voice manifests (TASK-020): the TVs and parents read the line URLs;
+      // only the generateGameVoice function writes them.
+      match /gameVoices/{voiceId} {
+        allow read: if isMember(fid);
+        allow write: if false;
+      }
+
+      // The running Team Quest turn (TASK-021): one doc, `game`.
+      match /live/{docId} {
+        allow read: if isMember(fid);
+        allow create, update: if docId == 'game' && validLiveGame()
+          && (isParent(fid) || (isTv(fid) && tvKeepsVoiceAnswer()));
+        allow delete: if isParent(fid);
+      }
+
+      // Written only by the syncKidsCalendar function.
+      match /events/{eventId} {
+        allow read: if isMember(fid);
+      }
+
+      // Written only by functions (createFamily, invites).
+      match /members/{uid} {
+        allow read: if isParent(fid);
+      }
+
+      // Secret iCal address and sync status: parents and functions only, never TVs.
+      match /private/{docId} {
+        allow read, delete: if isParent(fid);
+        allow create, update: if isParent(fid) && docId == 'calendar' && validCalendar();
+      }
+    }
+
+    // A signed-in user can find their own memberships (admin's "which family am I in"):
+    // collectionGroup('members') where uid == me. Never anyone else's.
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ---------- Shared top-level collections ----------
+
+    match /devices/{deviceId} {
+      // A TV can read its own doc (to notice being unlinked); parents see their TVs.
+      allow read: if (isTvToken() && request.auth.token.deviceId == deviceId)
+        || (resource.data.familyId is string && isParent(resource.data.familyId));
+      // Parents may only unlink (familyId -> null). Pairing is done by claimPairingCode.
+      allow update: if resource.data.familyId is string
+        && isParent(resource.data.familyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['familyId'])
+        && request.resource.data.familyId == null;
+      // A linked TV may report itself slow or smooth (TASK-027): only these two fields,
+      // only on its own doc, only the server's time.
+      allow update: if isTvToken() && request.auth.token.deviceId == deviceId
+        && resource.data.familyId is string
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSlowAt', 'lastSmoothAt'])
+        && (!('lastSlowAt' in request.resource.data.diff(resource.data).affectedKeys())
+          || request.resource.data.lastSlowAt == request.time)
+        && (!('lastSmoothAt' in request.resource.data.diff(resource.data).affectedKeys())
+          || request.resource.data.lastSmoothAt == request.time);
+    }
+
+    // pairingCodes/{code}: functions only (no client rule).
+
+    match /content/development/ages/{ageKey} {
+      allow read: if signedIn();
+    }
+
+    // TaskTracker (TASK-022): Daniel's private board. Only an account with the custom claim
+    // tracker: true reads it (npm run tracker:grant); only tracker:sync (Admin SDK) writes.
+    match /tracker/{docId} {
+      allow read: if signedIn() && request.auth.token.get('tracker', false) == true;
+    }
+  }
+}

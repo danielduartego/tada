@@ -1,0 +1,61 @@
+{
+  "name": "tada",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "functions"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n emu,tv,admin -c yellow,cyan,magenta \"npm run emulators\" \"npm run dev:tv\" \"npm run dev:admin\"",
+    "dev:tv": "npm run dev -w @tada/tv",
+    "dev:admin": "npm run dev -w @tada/admin",
+    "emulators": "npm run build -w @tada/functions && firebase emulators:start --only auth,firestore,functions,storage --project demo-tada",
+    "seed": "FIRESTORE_EMULATOR_HOST=${FIRESTORE_EMULATOR_HOST:-127.0.0.1:8080} tsx functions/scripts/seed.ts",
+    "seed:content": "tsx functions/scripts/seedContent.ts",
+    "migrate:buddies": "tsx functions/scripts/migrateBuddies.ts",
+    "backfill:names": "tsx functions/scripts/backfillNameVoices.ts",
+    "tracker:sync": "tsx functions/scripts/trackerSync.ts",
+    "tracker:grant": "tsx functions/scripts/trackerGrant.ts",
+    "build": "npm run build --workspaces --if-present && node scripts/no-secrets.mjs",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p firestore && tsc -p storage",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:rules": "firebase emulators:exec --only firestore,storage --project demo-tada \"vitest run -c firestore/vitest.config.ts && vitest run -c storage/vitest.config.ts\"",
+    "test:functions": "firebase emulators:exec --only firestore,auth --project demo-tada \"vitest run -c functions/vitest.emulator.config.ts\"",
+    "check": "npm run lint && npm run typecheck && npm test && npm run test:rules && npm run test:functions",
+    "deploy:rules": "npm run test:rules && firebase deploy --only firestore:rules,firestore:indexes,storage",
+    "deploy:functions": "npm run lint && npm run typecheck && npm test && npm run test:functions && firebase deploy --only functions",
+    "deploy:admin": "npm test && npm run build -w @tada/admin && firebase deploy --only hosting:admin",
+    "deploy:tv": "npm test && npm run build -w @tada/tv && firebase deploy --only hosting:tv",
+    "deploy:all": "npm run check && npm run build && firebase deploy --only firestore,storage,functions,hosting",
+    "tv:apk": "npm run apk -w @tada/tv",
+    "tv:install": "npm run install:firetv -w @tada/tv"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "@types/node": "^26.6.6",
+    "concurrently": "^10.0.7",
+    "eslint": "^10.14.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.7",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.35.0",
+    "globals": "^17.14.0",
+    "prettier": "^3.9.10",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^5.1.0"
+  }
+}

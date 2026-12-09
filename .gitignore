@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+lib/
+!apps/*/src/lib/
+*.tsbuildinfo
+*.apk
+
+# Env (Firebase web config lives in .env.local; .env.example files are committed)
+.env
+.env.local
+.env.*.local
+
+# Firebase
+.firebase/
+*-debug.log
+firebase-export-*/
+emulator-data/
+
+# Never commit service account keys
+*-adminsdk-*.json
+serviceAccount*.json
+service-account*.json
+
+# Android (Fire TV wrapper)
+apps/tv/android/app/build/
+apps/tv/android/build/
+apps/tv/android/.gradle/
+apps/tv/android/local.properties
+*.keystore
+*.jks
+
+# OS / editor
+.DS_Store
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea/
+dist-apk/
+
+# Raw Firebase console snippets (values live in apps/*/.env.local)
+docs/Admin.txt
+docs/TV.txt

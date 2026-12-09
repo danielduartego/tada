@@ -1,0 +1,33 @@
+{
+  "name": "tada talk",
+  "short_name": "tada talk",
+  "description": "Answer Team Quest by voice.",
+  "start_url": "/#/talk",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4ECDD",
+  "theme_color": "#F4ECDD",
+  "icons": [
+    {
+      "src": "/talk-icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/talk-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/talk-icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

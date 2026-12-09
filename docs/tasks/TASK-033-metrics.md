@@ -1,0 +1,19 @@
+# TASK-033: Trust metrics in TaskTracker
+
+Status: ready
+Deploy: auto (through the merge pipeline)
+Spec: Daniel's plan step 8; TaskTracker (TASK-022)
+
+Measure for 4 weeks, starting when this merges.
+
+- `scripts/trust-metrics.ts`, run weekly by a scheduled Action (Mondays) and on demand: read PRs, labels, reviews, checks and Dependabot/osv results from the GitHub API and write `tracker/metrics` (and a weekly snapshot `tracker/metrics-YYYY-WW`).
+- Numbers per week and total:
+  1. AI-authored PRs merged (`ai-authored`).
+  2. Issues caught per layer: scanner (CodeQL, secret scanning, osv failures and `caught:scanner`), tests (`tests-first` and CI test failures before merge, `caught:tests`), dependency gate (blocked runs, `caught:deps`), AI review (`caught:ai-review`), human (`caught:human`, changes requested by Daniel).
+  3. % of AI PRs that needed human changes (commits by Daniel after the first review, or `human-changes`).
+  4. Blocked or suspicious packages (dependency gate blocks, packages refused).
+  5. Time from PR open to merge (median and 90th percentile).
+- TaskTracker: a **Trust** tab with the five numbers, a weekly trend for each, and the start date. Same openbot-style look.
+- Export: `docs/security/METRICS-REPORT.md` regenerated weekly (numbers only, no personal data), for Daniel's write-ups.
+
+Done when: the job runs, the tab shows the current numbers from the PRs so far, tests for the counting rules pass; shipped as a PR.

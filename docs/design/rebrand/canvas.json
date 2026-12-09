@@ -1,0 +1,202 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-14T04:02:08Z"
+ },
+ "title": "TaDa Rebrand and Screen Redesign",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "title": "TV \u00b7 Morning home"
+  },
+  "TaDaReveal.dc.html": {
+   "x": 2000,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "title": "TV \u00b7 Ta-da, cartoons unlocked"
+  },
+  "TimeToGo.dc.html": {
+   "x": 4000,
+   "y": 0,
+   "w": 1920,
+   "h": 1080,
+   "title": "TV \u00b7 Time to go"
+  },
+  "TeamQuest.dc.html": {
+   "x": 0,
+   "y": 1200,
+   "w": 1920,
+   "h": 1080,
+   "title": "TV \u00b7 Team Quest, a turn"
+  },
+  "ThisWeek.dc.html": {
+   "x": 2000,
+   "y": 1200,
+   "w": 1920,
+   "h": 1080,
+   "title": "TV \u00b7 This week"
+  },
+  "Brand.dc.html": {
+   "x": 4000,
+   "y": 1200,
+   "w": 1920,
+   "h": 1080,
+   "title": "Brand sheet"
+  },
+  "AdminToday.dc.html": {
+   "x": 0,
+   "y": 2400,
+   "w": 390,
+   "h": 844,
+   "title": "Parent app \u00b7 Today"
+  },
+  "AdminRoutine.dc.html": {
+   "x": 470,
+   "y": 2400,
+   "w": 390,
+   "h": 844,
+   "title": "Parent app \u00b7 Routine"
+  },
+  "GrowingUp.dc.html": {
+   "x": 2000,
+   "y": 2400,
+   "w": 1920,
+   "h": 1080,
+   "title": "TV \u00b7 Growing up"
+  },
+  "AdminSignIn.dc.html": {
+   "x": 0,
+   "y": 3800,
+   "w": 390,
+   "h": 844,
+   "title": "Parent app \u00b7 Sign in"
+  },
+  "AdminCreateFamily.dc.html": {
+   "x": 470,
+   "y": 3800,
+   "w": 390,
+   "h": 844,
+   "title": "Parent app \u00b7 Create family"
+  },
+  "AdminTaskEdit.dc.html": {
+   "x": 940,
+   "y": 2400,
+   "w": 390,
+   "h": 1010,
+   "title": "Parent app \u00b7 Edit a task"
+  },
+  "AdminTaskAdd.dc.html": {
+   "x": 1410,
+   "y": 2400,
+   "w": 390,
+   "h": 844,
+   "title": "Parent app \u00b7 Add a task"
+  },
+  "AdminCalendar.dc.html": {
+   "x": 1410,
+   "y": 3800,
+   "w": 390,
+   "h": 1140,
+   "title": "Parent app \u00b7 Calendar"
+  },
+  "AdminCalendarSetup.dc.html": {
+   "x": 940,
+   "y": 3800,
+   "w": 390,
+   "h": 844,
+   "title": "Parent app \u00b7 Calendar setup"
+  },
+  "AdminSettings.dc.html": {
+   "x": 1880,
+   "y": 3800,
+   "w": 390,
+   "h": 844,
+   "title": "Parent app \u00b7 Settings"
+  },
+  "AdminKids.dc.html": {
+   "x": 2350,
+   "y": 3800,
+   "w": 390,
+   "h": 940,
+   "title": "Parent app \u00b7 Kids"
+  },
+  "AdminKidEdit.dc.html": {
+   "x": 2820,
+   "y": 3800,
+   "w": 390,
+   "h": 1200,
+   "title": "Parent app \u00b7 Edit a kid"
+  },
+  "AdminKidAdd.dc.html": {
+   "x": 3290,
+   "y": 3800,
+   "w": 390,
+   "h": 844,
+   "title": "Parent app \u00b7 Add a kid"
+  },
+  "AdminSchedule.dc.html": {
+   "x": 0,
+   "y": 5400,
+   "w": 390,
+   "h": 1150,
+   "title": "Parent app \u00b7 Schedule"
+  },
+  "AdminCartoons.dc.html": {
+   "x": 470,
+   "y": 5400,
+   "w": 390,
+   "h": 1000,
+   "title": "Parent app \u00b7 Cartoons and games"
+  },
+  "AdminFamily.dc.html": {
+   "x": 940,
+   "y": 5400,
+   "w": 390,
+   "h": 844,
+   "title": "Parent app \u00b7 Family and location"
+  },
+  "AdminTVs.dc.html": {
+   "x": 1410,
+   "y": 5400,
+   "w": 390,
+   "h": 844,
+   "title": "Parent app \u00b7 TVs"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "TaDaReveal.dc.html",
+  "TimeToGo.dc.html",
+  "TeamQuest.dc.html",
+  "ThisWeek.dc.html",
+  "Brand.dc.html",
+  "AdminToday.dc.html",
+  "AdminRoutine.dc.html",
+  "GrowingUp.dc.html",
+  "AdminSignIn.dc.html",
+  "AdminCreateFamily.dc.html",
+  "AdminTaskEdit.dc.html",
+  "AdminTaskAdd.dc.html",
+  "AdminCalendar.dc.html",
+  "AdminCalendarSetup.dc.html",
+  "AdminSettings.dc.html",
+  "AdminKids.dc.html",
+  "AdminKidEdit.dc.html",
+  "AdminKidAdd.dc.html",
+  "AdminSchedule.dc.html",
+  "AdminCartoons.dc.html",
+  "AdminFamily.dc.html",
+  "AdminTVs.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

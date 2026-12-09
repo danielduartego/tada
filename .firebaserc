@@ -1,0 +1,13 @@
+{
+  "projects": {
+    "default": "mytada"
+  },
+  "targets": {
+    "mytada": {
+      "hosting": {
+        "admin": ["mytada-admin"],
+        "tv": ["mytada-tv"]
+      }
+    }
+  }
+}

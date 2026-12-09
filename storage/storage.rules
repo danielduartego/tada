@@ -1,0 +1,59 @@
+rules_version = '2';
+
+// TaDa Storage rules. Voice clips only: tasks' at families/{familyId}/audio/{taskId} and
+// kids' names at families/{familyId}/audio/kids/{kidId}-name.
+// Parents (a members/{uid} doc in Firestore) write them; parents and the family's TVs read
+// them. Everything else is denied. Tests: storage/storage.test.ts.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isParent(fid) {
+      return signedIn()
+        && firestore.exists(/databases/(default)/documents/families/$(fid)/members/$(request.auth.uid));
+    }
+
+    // A TV token whose device is linked to this family (unlinking cuts access at once).
+    function isTv(fid) {
+      return signedIn()
+        && request.auth.token.get('role', null) == 'tv'
+        && request.auth.token.get('deviceId', null) is string
+        && firestore.exists(/databases/(default)/documents/devices/$(request.auth.token.deviceId))
+        && firestore.get(/databases/(default)/documents/devices/$(request.auth.token.deviceId)).data.get('familyId', null) == fid;
+    }
+
+    // A clip: audio only, at most 1 MB (about 10 s of compressed voice is far less).
+    function validClip() {
+      return request.resource.size > 0
+        && request.resource.size <= 1024 * 1024
+        && request.resource.contentType.matches('audio/.*');
+    }
+
+    match /families/{fid}/audio/{taskId} {
+      allow read: if isParent(fid) || isTv(fid);
+      allow create, update: if isParent(fid) && validClip()
+        && taskId.matches('^[A-Za-z0-9_-]{1,64}$');
+      allow delete: if isParent(fid);
+    }
+
+    // Team Quest lines in the family's ElevenLabs voice (TASK-020):
+    // families/{fid}/audio/game/{voiceId}/{lineKey}.mp3. Only the generateGameVoice function
+    // writes them; parents and the family's TVs read them.
+    match /families/{fid}/audio/game/{voiceId}/{file} {
+      allow read: if isParent(fid) || isTv(fid);
+      allow write: if false;
+    }
+
+    // A kid's name clip for Team Quest (TASK-018): families/{fid}/audio/kids/{kidId}-name.
+    // The kidNameVoice function writes the automatic one (Admin SDK); a parent may record
+    // their own over it. Parents and the family's TVs read it.
+    match /families/{fid}/audio/kids/{file} {
+      allow read: if isParent(fid) || isTv(fid);
+      allow create, update: if isParent(fid) && validClip()
+        && file.matches('^[A-Za-z0-9_-]{1,64}-name$');
+      allow delete: if isParent(fid);
+    }
+  }
+}

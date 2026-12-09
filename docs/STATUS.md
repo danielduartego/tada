@@ -1,0 +1,89 @@
+# TaDa status
+
+Maintained by the CTO. Latest first.
+
+- 2026-12-09: **Trustworthy AI code program.** Daniel's line: "I make AI-built software something a business can trust." TaDa is the public demo; Tatersal Digital follows. Decisions: fresh, cleaned public repo (old repo archived private); second-model review with another Claude model via the GitHub Action on Daniel's subscription; Daniel is the only approver; Claude Code gets a bot GitHub account. Tasks TASK-028 to 033: public repo, baseline scan, CI and deploy on merge (Workload Identity, no keys), agent lockdown and PR flow, risky paths + dependency gate + AI review, metrics in TaskTracker. Measure 4 weeks after TASK-033 merges.
+
+- 2026-12-08: TASK-027 done: slow-TV tip in admin TVs. No ready tasks.
+
+- 2026-12-08: TASK-026 done: stalls came from the Firestick being out of memory after YouTube/Netflix; player now one instance per session, recovers stalls within 15–20 s, skips broken videos; admin Check videos; snow wording. CTO answer: tip for parents in admin only (TASK-027).
+
+- 2026-12-08: TASK-025 done: location was right; Open-Meteo's default model ran 2–4 °C warm in the family's valley town, now uses Environment Canada's GEM model; clothing chips removed from TV home. CTO answer: say "snow %" on snowy days (added to TASK-026).
+
+- 2026-12-08: Daniel: cartoons sometimes stall while loading and keep stopping. TASK-026 opened (reproduce on the stick, fix cause, add stall recovery and broken-video skipping).
+
+- 2026-12-07: Daniel: temperature looks wrong; remove clothing chips beside the weather on the TV home. TASK-025 opened (clothing stays on Time to go).
+
+- 2026-12-07: TASK-023 and TASK-024 done. Fire TV grid now shows the tada sun icon (old icon was the Amazon Appstore's cache; `pm trim-caches` clears it). The full reinstall means Daniel re-pairs the TV. No ready tasks.
+
+- 2026-12-07: TASK-022 done: TaskTracker live at /task-tracker, Daniel-only. CTO answer: "?" only on the latest done task and blocked tasks (folded into TASK-023).
+
+- 2026-12-07: Daniel: the Fire TV menu shows an unrelated icon for TaDa. TASK-024 opened: find the cause, design icon and banner in the tada brand, reinstall. Also noted in CLAUDE.md that the stick runs the hosted build.
+
+- 2026-12-07: TASK-020 (ElevenLabs host voice, live run OK) and TASK-021 (Talk page) done. CTO answers: cap voice answers at 300 per family per day; show the TV's judged result on the phone. TASK-023 opened after TASK-022.
+
+- 2026-12-07: TASK-020 built, rules deployed; blocked on the `ELEVENLABS_API_KEY` secret (Claude Code isn't allowed to create secrets). Daniel creates it (real key or `placeholder`); TASK-021 starts by shipping TASK-020's pending deploys.
+
+- 2026-12-07: TASK-022 opened: private TaskTracker board at /task-tracker (openbot.run-style dark look, original bot icon, one ship) on the admin site (Daniel only, synced after every ship).
+
+- 2026-12-07: **Voice game, step 1.** Daniel's decisions: phone is the mic (Fire TV mic goes to Alexa and apps can't use it); a separate Talk page with one round press-to-talk, release-to-send button; ElevenLabs for the host voice and speech-to-text; API key as a Functions secret (Daniel adds later), voice ID chosen by Daniel in admin. Game skills stay for now; a new, more fun and educational game will be brainstormed later. TASK-020 (ElevenLabs voice) and TASK-021 (Talk button) opened.
+
+- 2026-12-03: TASK-019 done: empty-day footer reads "Free day", no truncation. No ready tasks.
+
+- 2026-12-03: TASK-018 done and checked on the Firestick (Watch and Play both stay, no remote passing, 2-state tiles, Parent mode navigable, game voice with names via Cloud TTS). CTO answer: game praise stays audible with Sound off. TASK-019 opened: empty-day footer text cut off.
+
+- 2026-12-03: Daniel's feedback from real mornings: Watch/Play choice lost after tasks, remote passing doesn't work (remote stays with Mila or an adult), task tiles need 2 states (focus = full colour), Parent mode not navigable, game voice must ignore mute and say the kid's name. CTO: name clips via Cloud Text-to-Speech, parent recording overrides; reverses the earlier "no spoken names" decision. TASK-018 opened.
+
+- 2026-11-30: TASK-015 done: **Team Quest live** for all families. CTO answer: no Team Quest summary on the Kids list (avoids comparing kids); it stays on each kid's own page. No ready tasks.
+
+- 2026-11-30: TASK-014 done: Team Quest on the TV, matches the artboard. CTO answers folded into TASK-015: no orange with red in one colour question; parent-started Play again may pass the cap.
+
+- 2026-11-30: TASK-013 done (Team Quest engine, data, rules). CTO answer: keep 3 answer cards at every level (matches the design, fewer remote presses for a 3-year-old); harder levels come from closer numbers, not more cards.
+
+- 2026-11-27: Daniel switched Team Quest back on. TASK-013 to 015 set to ready, with rebrand notes; TASK-015 turns the `teamQuest` flag on at the end.
+
+- 2026-11-27: TASK-017 done: random daily mix, skipping videos watched in the previous 2 days. CTO answer: Reset today keeps today's mix and watched list (reset is for tasks; it shouldn't reroll or reopen videos).
+
+- 2026-11-27: Daniel asked for random daily videos, avoiding what played in the previous 2 days. TASK-017 opened.
+
+- 2026-11-27: TASK-016 done: 12-hour times everywhere. CTO answer: Schedule keeps am/pm (it's an editable time; ambiguity costs more than the extra word). No ready tasks; Team Quest (TASK-013 to 015) waits on Daniel.
+
+- 2026-11-27: TASK-012 done: parent app rebrand live, matches the artboards. **Rebrand complete.** Found 24-hour times ("School 19:38"); TASK-016 opened for 12-hour times. Backlog: evening view on Today. Team Quest (TASK-013 to 015) still postponed, waiting on Daniel.
+
+- 2026-11-26: TASK-011 done and reviewed: TV rebrand live and on the Firestick, matches the artboards; buddies migrated in production. CTO answers: the large-text contrast exception for white labels on Tomato and Lagoon tiles is fine (bold, 28px+); Growing up illustrations go to the backlog. Next: TASK-012 (parent app).
+
+- 2026-11-26: **Rebrand** approved by Daniel ("tada", sun mark, Paper/Ink/Sun palette, Bricolage Grotesque + Lexend, buddies per kid). Design copied from the canvas to `docs/design/rebrand/`. New order: TASK-011 (brand foundation and TV), TASK-012 (parent app). Team Quest postponed and renumbered TASK-013 to TASK-015 (status `postponed`), to be built on the new design.
+
+- 2026-11-13: **v2 starts with Team Quest**, a co-op learning game for the TV that grows with the kids (the CTO's pick from three ideas; Daniel asked for the tasks). CTO decisions: it sits beside cartoons behind the same morning unlock (Play next to Watch), not instead of them; rounds are short (5 turns per kid) with a daily cap, default 2, set in admin; inside the game the kids hold the remote, the first place they do; each kid has their own level per skill, adapting on first-try answers, and the only score is the shared rocket; v1 skills run from age 3 to the end of Kindergarten (colours, shapes, sizes, counting, numbers, more or fewer, letters, patterns), kept as data so Grade 1+ skills are added later; voice clips are recorded like the routine prompts, English only, no spoken names. Opened in order: TASK-011 (engine, data, rules), TASK-012 (TV screens and audio), TASK-013 (admin and docs). The game screens have no approved canvas yet; they are described in TASK-012 and reviewed from its screenshots.
+
+- 2026-11-12: **v1 complete.** TASK-009 content seeded; TASK-010 polish shipped and installed on the Firestick. CTO answers: yes, enforce App Check on Firestore and Storage after callables show valid TV tokens; parents' clips may also replace "Great job!" (backlog). Open: App Check console steps (Daniel), check one voice-clip save. Next: v2 backlog (photo screensaver, stars and rewards, evening and weekend routines, email to calendar, bilingual, weekly location tips, friends' families).
+
+- 2026-11-12: **v1 complete** (TASK-010 polish: shared clothing row, task voice recording, family-scoped Storage rules, App Check in monitoring mode, offline banner, burn-in guard, /yt-test removed). TASK-009 content confirmed in production. Open: App Check needs Daniel's reCAPTCHA Enterprise keys before enforcement.
+
+- 2026-11-12: TASK-009 shipped; content seed blocked until Daniel runs `gcloud auth application-default login` and `npm run seed:content`. TASK-010 opened: v1 polish.
+
+- 2026-11-12: TASK-008 done: kids calendar sync live (waiting on Daniel's iCal address). TASK-009 opened: Growing Up tips and admin event preview. Remaining after that: TASK-010 polish (App Check, remove /yt-test, offline states, burn-in, custom audio upload).
+
+- 2026-11-11: TASK-007 done: weather and clothing live. TASK-008 opened: kids calendar sync.
+
+- 2026-11-11: TASK-006 done: cartoon player live, YouTube confirmed playing on the Firestick (sound to confirm by ear). TASK-007 opened: weather and clothing.
+
+- 2026-11-11: TASK-005 done: admin pages for Kids, Routine, Schedule, Cartoons, Family, TVs live. CTO answers: fetch video titles with oEmbed; deleting a kid removes all their day progress. TASK-006 opened: cartoon player (Phase 4).
+
+- 2026-11-11: TASK-004 (Routine Quest) done and shipped, including Fire TV install. Daniel asked for the admin next: TASK-005 opened for Kids, Routine, Schedule, Cartoons and Family pages. CTO answer to TASK-004: a forced unlock from Parent mode opening Cartoon time at once is fine.
+
+- 2026-11-11: TASK-003 done and reviewed. New design is live on the TV site and matches the canvas. CTO answers: destination becomes per weekday; BC has been on permanent UTC-7 since 2026-03-08, so add `effectiveTimeZone` to guard against stale tz data on the Fire TV and in Functions. TASK-004 opened: Phase 3 (check tasks with the remote, audio, automatic unlock and time to go).
+
+- 2026-11-11: TASK-002 done and reviewed. Pairing, TV shell from Firestore, admin sign-in, family creation and device list are live; 5 functions deployed; APK installed on the Firestick. Waiting on Daniel for 2 console steps (authorized domain, Token Creator role).
+  CTO answers to the report's questions:
+  - App Check: yes, in Phase 8 polish, before inviting other families.
+  - OK on a tile in Phase 3: mark done on key release, and ignore the release that ends a 2 s hold.
+  - Confirm on the Firestick that the centre button arrives as Enter; Phase 3 depends on it.
+
+- 2026-11-10: TV design approved by Daniel: 4 tasks per kid (Potty, Get dressed, Breakfast, Brush teeth), new full screens for cartoon time and time to go. Saved as docs/design/DESIGN.md. TASK-003 opened to apply it after TASK-002.
+
+- 2026-11-10: TASK-001 done and reviewed. Repo pushed to GitHub. Rules (25 tests) and placeholder admin and TV sites live at mytada-admin.web.app and mytada-tv.web.app. TASK-002 opened: pairing, TV shell, minimal admin sign-in, deny-all Storage rules.
+
+- 2026-11-10: GitHub repo danielduartego/tada added. Standing rule from Daniel: push and deploy to Firebase after every task. TASK-001 updated to connect GitHub.
+
+- 2026-11-10: Phase 0 committed. Firebase wiring and Phase 1 written but uncommitted. TASK-001 opened to close them out and do the first deploy.

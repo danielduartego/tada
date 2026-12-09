@@ -1,0 +1,78 @@
+/* tada design tokens (docs/design/rebrand/Brand.dc.html; the same values as COLORS and
+   KID_SHADES in @tada/shared). Fonts are bundled so the Firestick never waits on, or
+   needs, the network for them. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 200 800;
+  font-display: block;
+  src: url('../assets/fonts/bricolage-grotesque-latin-opsz-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Lexend';
+  font-weight: 400;
+  font-display: block;
+  src: url('../assets/fonts/lexend-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Lexend';
+  font-weight: 500;
+  font-display: block;
+  src: url('../assets/fonts/lexend-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Lexend';
+  font-weight: 600;
+  font-display: block;
+  src: url('../assets/fonts/lexend-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Lexend';
+  font-weight: 700;
+  font-display: block;
+  src: url('../assets/fonts/lexend-latin-700-normal.woff2') format('woff2');
+}
+
+:root {
+  --paper: #f4ecdd;
+  --card: #fffaf0;
+  --ink: #1b2140;
+  --muted: #555a78;
+  --sun: #ffb627;
+  --sun-light: #ffc44d;
+  --leaf: #17824f;
+  --leaf-deep: #0f5f39;
+  --leaf-text: #fffaf0;
+  --line: #d9cdb6;
+  --track: #e8ddc8;
+  --sand: #ece2cf;
+  --ink-soft: #2e3560;
+  --tomato: #e4502f;
+  --lagoon: #0e8f8a;
+  --grape: #7650c4;
+  --honey: #d99a00;
+
+  --r-card: 48px;
+  --r-tile: 40px;
+  --r-pill: 999px;
+
+  /* The focus ring (artboards' focused buttons): an Ink outline with an offset. */
+  --ring: 8px solid var(--ink);
+  --ring-offset: 8px;
+
+  --font-display: 'Bricolage Grotesque', 'Arial Narrow', system-ui, sans-serif;
+  --font-body: 'Lexend', system-ui, sans-serif;
+}
+
+/* Team Quest colours (TASK-014): the eight colours the game asks for, picked to be easy
+   to tell apart on Paper and Card (red ≠ orange ≠ yellow, purple ≠ pink, brown ≠ red). */
+:root {
+  --g-red: #e0312a;
+  --g-blue: #2a6fdb;
+  --g-yellow: #ffcc1f;
+  --g-green: #2e9e4f;
+  --g-orange: #f47b20;
+  --g-purple: #7650c4;
+  --g-pink: #f472b6;
+  --g-brown: #8b5a2b;
+  --g-leaf-vein: #1d6b35;
+}
