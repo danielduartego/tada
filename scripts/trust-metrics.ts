@@ -1,6 +1,6 @@
 /**
  * Trust metrics (TASK-033): reads every PR of the repo from the GitHub API (labels, commits,
- * reviews, check runs), counts them with @tada/shared `computeTrust`, and writes
+ * reviews, every check run including re-runs), counts them with @tada/shared `computeTrust`, and writes
  * tracker/metrics plus this week's snapshot tracker/metrics-YYYY-WW for TaskTracker's Trust tab.
  *
  *   GH_TOKEN=… npx tsx scripts/trust-metrics.ts                  # write Firestore (the weekly Action, ADC)
@@ -79,7 +79,7 @@ interface Review {
   submitted_at: string | null;
 }
 interface CheckRuns {
-  check_runs: { name: string; conclusion: string | null }[];
+  check_runs: { name: string; conclusion: string | null; completed_at: string | null }[];
 }
 
 async function facts(p: Pull): Promise<PrFacts> {
@@ -90,8 +90,8 @@ async function facts(p: Pull): Promise<PrFacts> {
   const checks = (
     await Promise.all(
       commits.map((c, i) =>
-        api<CheckRuns>(`repos/${REPO}/commits/${c.sha}/check-runs?per_page=100`).then((r) =>
-          r.check_runs.map((run) => ({ ...run, commit: i })),
+        api<CheckRuns>(`repos/${REPO}/commits/${c.sha}/check-runs?filter=all&per_page=100`).then(
+          (r) => r.check_runs.map((run) => ({ ...run, commit: i })),
         ),
       ),
     )
@@ -112,7 +112,12 @@ async function facts(p: Pull): Promise<PrFacts> {
     reviews: reviews
       .filter((r) => r.submitted_at)
       .map((r) => ({ user: r.user?.login ?? '', state: r.state, submittedAt: r.submitted_at! })),
-    checks: checks.map((c) => ({ name: c.name, conclusion: c.conclusion, commit: c.commit })),
+    checks: checks.map((c) => ({
+      name: c.name,
+      conclusion: c.conclusion,
+      commit: c.commit,
+      at: c.completed_at,
+    })),
   };
 }
 

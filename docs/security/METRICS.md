@@ -29,15 +29,15 @@ Rules:
 
 - Only settled PRs count (merged, or closed without merging), each in the ISO week (UTC) it was merged or closed. `not-counted` PRs are left out.
 - **AI PRs merged:** merged PRs labelled `ai-authored`.
-- **Issues caught** (AI PRs only, each layer at most once per PR):
-  - scanner: `caught:scanner`, or a failed CodeQL check;
-  - tests: `caught:tests`, or a failed Unit tests, Rules tests, Functions tests or tests-first check on any commit but the PR's first (tests first: it fails by design);
-  - dependency gate: `caught:deps`, or a failed `deps` check;
-  - AI review: `caught:ai-review`;
+- **Issues caught** (AI PRs only, each layer at most once per PR). A failed check is a catch only when **a later commit made the same check pass**: code changed before it passed (TASK-034). Every check run counts, re-runs included.
+  - scanner: `caught:scanner`, or a CodeQL failure fixed by a later commit;
+  - tests: `caught:tests`, or a Unit tests, Rules tests, Functions tests or tests-first failure fixed by a later commit; failures on the PR's first commit don't count (tests first: it fails by design);
+  - dependency gate: `caught:deps`, or a `deps` failure fixed by a later commit;
+  - AI review: `caught:ai-review` (labels only: the review's comments can't be judged automatically);
   - human: `caught:human`, or Daniel requesting changes in a review.
+- **Flaky runs** (shown on the Trust tab, never catches): failed checks on AI PRs that passed on a plain re-run of the same commit. `deps` or `tests-first` passing on the same commit is Daniel's `deps-approved` or `no-tests` label, so it is neither a catch nor flaky. A failure that never passed isn't counted.
 - **Needed human changes:** merged AI PRs with `human-changes`, or a commit by Daniel after the first review, as a share of merged AI PRs.
 - **Blocked packages:** PRs of any author (Dependabot's too) with a failed `deps` check; "refused" are those closed without merging.
 - **Open to merge:** hours from opening to merging, merged AI PRs: the median and the 90th percentile (nearest rank).
 - **The 4-week measurement** starts when the TASK-033 PR merges.
-- Failed checks count as catches even when the fix was quick. A failure that was only a flaky run gets the PR noted, and the CTO can leave it out by not adding a `caught:*` label. The check-based rules can't tell the difference, so expect them to over-count a little.
-- `docs/security/METRICS-REPORT.md` is the numbers only (no titles or names). The weekly run puts it in its summary and artifacts; task PRs refresh the file with `npx tsx scripts/trust-metrics.ts --report-only` (read-only GitHub token, no Firestore).
+- `docs/security/METRICS-REPORT.md` is the numbers only (no titles or names). The weekly run puts it in its summary and artifacts; task PRs refresh the file with `npx tsx scripts/trust-metrics.ts --report-only` (read-only GitHub token, no Firestore). There is no weekly metrics PR (CTO, TASK-034).
