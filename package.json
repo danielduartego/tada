@@ -9,7 +9,7 @@
     "functions"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=24.12"
   },
   "scripts": {
     "dev": "concurrently -k -n emu,tv,admin -c yellow,cyan,magenta \"npm run emulators\" \"npm run dev:tv\" \"npm run dev:admin\"",

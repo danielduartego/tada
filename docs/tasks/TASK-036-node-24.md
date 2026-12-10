@@ -1,6 +1,6 @@
 # TASK-036: Move to Node 24 LTS
 
-Status: ready
+Status: in-progress
 Deploy: auto
 Spec: CTO answer to TASK-035: Firebase 13.5 declares `node >= 24.12`; we run Node 22.
 
