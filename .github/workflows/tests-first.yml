@@ -1,6 +1,7 @@
 # tests-first (TASK-031): a PR's first commit holds only its new or changed tests. Those tests
 # must fail at that commit (they test something that isn't built yet) and pass at the PR head.
-# A PR that Daniel labels `no-tests` (docs or config only) passes without running them.
+# A PR that Daniel labels `no-tests` (docs or config only) and Dependabot's PRs (TASK-033)
+# pass without running them.
 name: tests-first
 
 on:
@@ -31,17 +32,17 @@ jobs:
         with:
           emulators: 'true'
 
-      - name: no-tests label (only when Daniel added it)
+      - name: Skip for Dependabot, or the owner's no-tests label
         id: label
-        if: contains(github.event.pull_request.labels.*.name, 'no-tests')
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           OWNER: ${{ github.repository_owner }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$PR/events" > "$RUNNER_TEMP/events.json"
-          npx tsx functions/scripts/testsFirstRun.ts label "$RUNNER_TEMP/events.json" "$OWNER"
-          echo "skip=true" >> "$GITHUB_OUTPUT"
+          npx tsx functions/scripts/testsFirstRun.ts skip "$RUNNER_TEMP/events.json" "$OWNER" "$AUTHOR" "$LABELS"
 
       - name: Find the first commit and its tests
         if: steps.label.outputs.skip != 'true'

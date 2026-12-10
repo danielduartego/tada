@@ -137,6 +137,14 @@ a {
   border-color: var(--accent);
   color: var(--accent);
 }
+.tt-pill[aria-current='page'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.tt-tabs {
+  display: flex;
+  gap: 8px;
+}
 .tt-quiet {
   border-color: transparent;
   background: transparent;
@@ -397,4 +405,62 @@ a {
   .tt-col {
     scroll-snap-align: start;
   }
+}
+
+/* ---------- trust (TASK-033) ---------- */
+.tt-trust {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.tt-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+.tt-metric-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.tt-metric-value {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.tt-metric-detail {
+  margin: 0;
+  font-size: 13px;
+}
+.tt-trend {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 64px;
+  margin-top: 10px;
+}
+.tt-bar-col {
+  display: flex;
+  flex: 1;
+  max-width: 32px;
+  height: 100%;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+.tt-bar {
+  width: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.tt-bar-week {
+  color: var(--muted);
+  font-size: 10px;
 }

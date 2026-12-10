@@ -106,3 +106,12 @@ export function needsAnswer(task: TrackerTask, tasks: readonly TrackerTask[]): b
   if (task.status === 'in-review') return task.openQuestions;
   return task.status === 'done' && task.openQuestions && latestDone(tasks)?.id === task.id;
 }
+
+/**
+ * A task's commit on GitHub (TASK-033): TASK-001 to 027 were built before the public repo
+ * (TASK-028), so their commits live in the private archive.
+ */
+export function commitUrl(taskNumber: number, hash: string): string {
+  const repo = taskNumber <= 27 ? 'tada-archive' : 'tada';
+  return `https://github.com/danielduartego/${repo}/commit/${hash}`;
+}

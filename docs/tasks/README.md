@@ -38,8 +38,9 @@ The CTO edits `docs/STATUS.md` and `docs/tasks/*` directly in the working folder
 
 - **Code owners:** PRs touching a risky path (`docs/security/RISK-PATHS.md`) need Daniel's review as code owner.
 - **Dependency gate** (`deps`): a new or upgraded direct dependency, or a new high or critical advisory, blocks the PR until Daniel adds `deps-approved`. A comment lists every new package with its downloads, license, maintainers and install scripts.
-- **Second-model review** (`ai-review`): Claude (Sonnet) comments on every PR with `[blocker]`, `[should]` and `[nit]` findings. It never approves or blocks.
-- **Labels for measurement:** `docs/security/METRICS.md`.
+- **Second-model review** (`ai-review`): Claude (Sonnet) comments once per PR (when it opens or leaves draft) with `[blocker]`, `[should]` and `[nit]` findings, and again when Daniel adds the `ai-review` label. It never approves or blocks.
+- **Dependabot PRs** pass `tests-first` by themselves; CI, `deps` and Daniel's approval still apply.
+- **Labels for measurement:** `docs/security/METRICS.md`. The Trust tab in TaskTracker shows the numbers (TASK-033).
 
 ## Privacy (the repo is public)
 
