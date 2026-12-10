@@ -5,16 +5,16 @@
  *       fails when the first commit holds anything but tests (and test data) or no tests
  *   tsx functions/scripts/testsFirstRun.ts run fail|pass <dir> <tests.txt>
  *       runs the listed tests in checkout <dir>; ok when every suite failed (fail) or passed
- *   tsx functions/scripts/testsFirstRun.ts label <events.json> <owner>
- *       ok when the no-tests label was last added by the owner
+ *   tsx functions/scripts/testsFirstRun.ts skip <events.json> <owner> <author> <labels,csv>
+ *       prints skip=true for Dependabot or the owner's no-tests; fails for anyone else's no-tests
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   firstCommitProblems,
   groupTests,
-  noTestsApproved,
+  skipReason,
   suiteCommand,
   testFiles,
   verdict,
@@ -56,11 +56,21 @@ if (mode === 'run') {
   done(v.ok, v.message);
 }
 
-if (mode === 'label') {
-  const events = JSON.parse(readFileSync(args[0]!, 'utf8')) as IssueEvent[];
-  const ok = noTestsApproved(events.flat(), args[1]!);
-  done(ok, ok ? 'no-tests was added by the owner.' : 'no-tests counts only when Daniel adds it.');
+if (mode === 'skip') {
+  const [eventsFile, owner, author, labels] = args as [string, string, string, string];
+  const events = (JSON.parse(readFileSync(eventsFile, 'utf8')) as IssueEvent[][]).flat();
+  const why = skipReason({ author, labels: labels.split(',').filter(Boolean), events, owner });
+  if (why === 'not-approved') done(false, 'no-tests counts only when Daniel adds it.');
+  if (why && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'skip=true\n');
+  done(
+    true,
+    why === 'dependabot'
+      ? 'Dependabot PR: no tests to write.'
+      : why
+        ? 'no-tests was added by the owner.'
+        : 'Runs the tests.',
+  );
 }
 
-console.error('Usage: testsFirstRun.ts first-commit|run|label …');
+console.error('Usage: testsFirstRun.ts first-commit|run|skip …');
 process.exit(2);

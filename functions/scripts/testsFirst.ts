@@ -98,3 +98,19 @@ export function noTestsApproved(events: readonly IssueEvent[], owner: string): b
     .at(-1);
   return last?.event === 'labeled' && last.actor?.login === owner;
 }
+
+/**
+ * Whether tests-first skips this PR (TASK-033): Dependabot's PRs have no tests to write (CI,
+ * deps and the AI review still apply), and `no-tests` counts only when the owner added it.
+ * 'not-approved' means someone else added no-tests: the check fails.
+ */
+export function skipReason(pr: {
+  author: string;
+  labels: readonly string[];
+  events: readonly IssueEvent[];
+  owner: string;
+}): 'dependabot' | 'no-tests' | 'not-approved' | null {
+  if (pr.author === 'dependabot[bot]') return 'dependabot';
+  if (!pr.labels.includes('no-tests')) return null;
+  return noTestsApproved(pr.events, pr.owner) ? 'no-tests' : 'not-approved';
+}

@@ -2,6 +2,8 @@
 
 Maintained by the CTO. Latest first.
 
+- 2026-12-09: TASK-032 in review (PR #18): CODEOWNERS, dependency gate, Claude Sonnet review, merged = done in tracker; post-merge deploy of #17 failed on App Engine SA ActAs (nothing released), fixed in setup script. CTO review OK. Answers in TASK-033: Dependabot skips tests-first; AI review once per PR plus on-demand label. Daniel chose to keep gcloud/firebase logins (accepted risk, deny rules) and revoke ADC only.
+
 - 2026-12-09: TASK-031 in review: first bot PR (agent allow/deny lists, PR-only /next, tests-first check, protect-main script). CTO review: OK to merge. Answers folded into TASK-032 (merged PR = done via tracker sync; `no-tests` label for refactors).
 
 - 2026-12-09: TASK-030 done; Daniel ran the deploy setup and set the repo variables; bot account `danielduartego-tadabot` added (classic token, repo + workflow, stored in gitignored `.claude/settings.local.json`). CTO answers: Q1 moot (setup done, deploys only via Actions); Q2 yes, every merge including Dependabot needs Daniel's approval (branch protection in TASK-031/032).

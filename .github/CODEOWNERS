@@ -32,6 +32,7 @@ package.json @danielduartego
 /scripts/setup-* @danielduartego
 /scripts/protect-main.sh @danielduartego
 /scripts/no-secrets.mjs @danielduartego
+/scripts/trust-metrics.ts @danielduartego
 /functions/scripts/deployTargets.ts @danielduartego
 /functions/scripts/deployPlan.ts @danielduartego
 /functions/scripts/testsFirst.ts @danielduartego

@@ -1,20 +1,20 @@
 # Second-model review (TASK-032): Claude Code reviews every PR with a different model than the
 # one that wrote it (the developer runs Opus; the reviewer runs Sonnet). It only comments: it
 # can't approve, request changes, push or merge, and it isn't a required check.
+# Once per PR (TASK-033): when it opens or leaves draft. For another pass, Daniel adds the
+# `ai-review` label; the run removes it again.
 name: ai-review
 
 on:
   pull_request:
-    types: [opened, synchronize, ready_for_review, reopened]
+    types: [opened, ready_for_review, labeled]
 
 permissions:
   contents: read
   pull-requests: write # comments only
-  issues: read
+  issues: write # remove the ai-review label after an on-demand run
 
-concurrency:
-  group: ai-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+# No concurrency group: a skipped `labeled` run (another label) must not cancel a review.
 
 jobs:
   review:
@@ -23,7 +23,10 @@ jobs:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]' &&
-      !github.event.pull_request.draft
+      !github.event.pull_request.draft &&
+      (github.event.action != 'labeled' ||
+        (github.event.label.name == 'ai-review' &&
+          github.event.sender.login == github.repository_owner))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -75,3 +78,10 @@ jobs:
         env:
           OUT: ${{ steps.claude.outputs.execution_file }}
         run: jq -r '[.[] | select(.type == "result")] | last | .result // "no result text"' "$OUT" | head -c 2000
+
+      - name: Remove the ai-review label (one review per request)
+        if: always() && github.event.action == 'labeled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label ai-review

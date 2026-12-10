@@ -3,5 +3,12 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["src", "scripts", "build.mjs", "vitest.config.ts", "vitest.emulator.config.ts"]
+  "include": [
+    "src",
+    "scripts",
+    "../scripts/trust-metrics.ts",
+    "build.mjs",
+    "vitest.config.ts",
+    "vitest.emulator.config.ts"
+  ]
 }

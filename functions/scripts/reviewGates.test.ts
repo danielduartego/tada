@@ -58,6 +58,8 @@ describe('measurement labels', () => {
       'human-changes',
       'deps-approved',
       'no-tests',
+      'not-counted',
+      'ai-review',
     ])
       expect(doc, label).toContain('`' + label + '`');
   });
@@ -112,5 +114,38 @@ describe('deploy account (scripts/setup-github-deploy.sh)', () => {
     });
     const line = out.split('\n').find((l) => l.includes('mytada@appspot.gserviceaccount.com'));
     expect(line).toContain('roles/iam.serviceAccountUser');
+  });
+});
+
+describe('one AI review per PR, more on request (TASK-033)', () => {
+  const wf = () => read('.github/workflows/ai-review.yml');
+  const types = () =>
+    /types: \[([^\]]+)\]/
+      .exec(wf())?.[1]
+      ?.split(',')
+      .map((t) => t.trim());
+
+  it('runs when a PR opens or leaves draft, and when Daniel adds the ai-review label', () => {
+    expect(types()).toEqual(['opened', 'ready_for_review', 'labeled']);
+    expect(wf()).toContain("github.event.label.name == 'ai-review'");
+    expect(wf()).toContain('github.event.sender.login == github.repository_owner');
+  });
+
+  it('removes the ai-review label after the run', () => {
+    expect(wf()).toMatch(/--remove-label ai-review/);
+  });
+});
+
+describe('trust metrics job (TASK-033)', () => {
+  const wf = () => read('.github/workflows/metrics.yml');
+
+  it('runs on Mondays and on demand, signed in with Workload Identity, read-only on GitHub', () => {
+    expect(wf()).toMatch(/cron: '[0-9]+ [0-9]+ \* \* 1'/);
+    expect(wf()).toContain('workflow_dispatch');
+    expect(wf()).toContain('google-github-actions/auth@');
+    expect(wf()).toContain('scripts/trust-metrics.ts');
+    expect(wf()).toContain('pull-requests: read');
+    expect(wf()).toContain('checks: read');
+    expect(wf()).not.toMatch(/contents: write|pull-requests: write/);
   });
 });
