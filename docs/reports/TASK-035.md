@@ -29,7 +29,7 @@ Sources: the GitHub releases `firebase@13.0.0` to `13.5.0` and `@firebase/rules-
 - The lockfile: one `@grpc/grpc-js` 1.14.7 is left. The old 1.9.16 is gone.
 - **`apps/admin/src/lib/signOut.ts`:** `signOutOrSay(doSignOut, say)` awaits the sign-out. If Firebase refuses, it says "Couldn't sign out. Close other tada tabs and try again."
   - Settings shows that under the account row (`role="alert"`).
-  - TaskTracker shows it as an alert.
+  - TaskTracker shows it under its bar.
   - Nothing throws unhandled.
 - **The TV's `signOutTv`** (used when unpairing) is unchanged. `App.tsx` already continues in `.finally`, and the TV is a single window.
 - CLAUDE.md: a Stack line about Firebase 13, the Node note and `signOutOrSay`.
@@ -86,6 +86,15 @@ Nothing else needed a new test. No other change in 13.x alters behaviour our cod
 ## Dependabot #5
 
 This PR replaces it. Same packages, current `main` and checked. **Close #5** when this merges, if Dependabot doesn't close it by itself.
+
+## Checks and AI review on this PR (#22)
+
+- **Green:** CI (all six jobs, Node 22), tests-first and CodeQL.
+- **`deps` is blocked**, as it should be: 4 direct upgrades (firebase in the root, admin and tv; rules-unit-testing) and 61 new lockfile packages. **Daniel adds `deps-approved`.**
+- **The AI review** found 0 `[blocker]`, 1 `[should]` and 2 `[nit]`:
+  1. **[should] Node 22 vs the declared `>=24.12`.** Already the question for the CTO, below. CI itself runs the suites on Node 22, so a breakage there would show as a red check.
+  2. **[nit] TaskTracker used `alert()` and Settings showed inline text.** Fixed: TaskTracker now shows the same message inline under its bar.
+  3. **[nit] Only the helper is tested, not its wiring in the two buttons.** Left as is; the review calls it acceptable for a small wrapper.
 
 ## Decisions
 

@@ -124,6 +124,7 @@ function Board() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [view, setView] = useState<View>(viewFromHash);
+  const [signOutNote, setSignOutNote] = useState<string | null>(null);
 
   useEffect(() => {
     const onHash = () => setView(viewFromHash());
@@ -192,16 +193,19 @@ function Board() {
         <button
           type="button"
           className="tt-pill tt-quiet"
-          onClick={() =>
-            void signOutOrSay(
-              () => signOut(auth),
-              (m) => alert(m),
-            )
-          }
+          onClick={() => {
+            setSignOutNote(null);
+            void signOutOrSay(() => signOut(auth), setSignOutNote);
+          }}
         >
           Sign out
         </button>
       </header>
+      {signOutNote && (
+        <p className="tt-muted tt-note" role="alert">
+          {signOutNote}
+        </p>
+      )}
 
       {view === 'trust' ? (
         <Trust now={now} />
