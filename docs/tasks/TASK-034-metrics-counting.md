@@ -1,6 +1,6 @@
 # TASK-034: Metrics counting rule (CTO answers to TASK-033)
 
-Status: in-progress
+Status: in-review
 Deploy: auto
 Spec: docs/reports/TASK-033.md questions; docs/security/METRICS.md
 
