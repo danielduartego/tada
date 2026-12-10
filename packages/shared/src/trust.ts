@@ -126,8 +126,8 @@ const after = (a: Check, b: Check) => {
 /**
  * What a failed run turned out to be, from the first pass of the same check after it:
  * - `review-missing`: the AI review posted nothing (TASK-038), never flaky or caught;
- * - `approved`: deps or tests-first passed after the owner added its label in between
- *   (TASK-038), or on the same commit (TASK-034);
+ * - `approved`: deps or tests-first passed after the owner added its label in between, on a
+ *   commit that already existed then (TASK-038), or on the same commit (TASK-034);
  * - `catch`: it passed on a later commit, so code changed before it passed;
  * - `flaky`: it passed again on the same commit (a plain re-run);
  * - `open`: it never passed.
@@ -144,12 +144,17 @@ export function judgeFailure(
   if (!next) return 'open';
   const label = APPROVAL_LABEL[fail.name];
   if (label) {
+    // The label came between the failure and the pass, and the passing commit already
+    // existed then: no new code made it pass (a commit pushed after the label is a catch).
+    const passCommitAt = pr.commits[next.commit ?? 0]?.date ?? '';
     const approvedBetween = (pr.labelEvents ?? []).some(
       (e) =>
         e.name === label &&
+        !!e.actor &&
         e.actor === owner &&
         e.at > (fail.at ?? '') &&
-        (!next.at || e.at <= next.at),
+        (!next.at || e.at <= next.at) &&
+        passCommitAt <= e.at,
     );
     if (approvedBetween || (next.commit ?? 0) === (fail.commit ?? 0)) return 'approved';
   }

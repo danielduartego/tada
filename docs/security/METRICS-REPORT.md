@@ -1,6 +1,6 @@
 # Trust metrics
 
-Generated 2026-12-10 17:56 UTC by `scripts/trust-metrics.ts` (TASK-033). Rules: `docs/security/METRICS.md`.
+Generated 2026-12-10 18:01 UTC by `scripts/trust-metrics.ts` (TASK-033). Rules: `docs/security/METRICS.md`.
 
 - Counted from: 2026-12-09
 - 4-week measurement: 2026-12-10 to 2027-01-07

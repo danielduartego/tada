@@ -66,7 +66,7 @@ AssertionError: … ai-review.yml … to contain 'functions/scripts/reviewPosted
 
 | Suite | Tests | New |
 | --- | --- | --- |
-| Unit | 696 | 7:<br>- approved after the label;<br>- still a catch (and a bot label approves nothing);<br>- `review-missing` vs another ai-review failure;<br>- the posted check: summary, inline, sticky update, deps comment, old and other people's comments;<br>- the workflow step |
+| Unit | 698 | 9:<br>- approved after the label;<br>- still a catch (and a bot label approves nothing);<br>- `review-missing` vs another ai-review failure;<br>- the posted check: summary, inline, sticky update, deps comment, old and other people's comments;<br>- the workflow step |
 | Firestore rules | 63 | none |
 | Storage rules | 11 | none |
 | Functions (on the emulators) | 53 | none |
@@ -77,6 +77,19 @@ AssertionError: … ai-review.yml … to contain 'functions/scripts/reviewPosted
 - Only the admin's TaskTracker uses the changed code (the Trust tab).
 - The functions and the TV redeploy unchanged.
 - The `ai-review` workflow change takes effect for PRs opened after the merge.
+
+## AI review on this PR (#25)
+
+The review found 0 `[blocker]`, 1 `[should]` and 2 `[nit]`. I fixed all three, tests first: the test commit failed 2 of 35.
+
+1. **[should] The approval rule ignored "no new code commit in between".**
+   - The problem: a label added while a fixing commit was on its way would turn a real catch into `approved`.
+   - Fix: approval now also requires the passing commit to have existed when the label was added (its commit date is at or before the label). A commit pushed after the label that makes `deps` pass is a catch again.
+   - #22 stays approved: its passing commit came before the label.
+2. **[nit] An unset owner matched a label event with no actor.** Fix: events with an empty actor never approve.
+3. **[nit] The workflow assertion was vacuous**, because the string was in a comment. Replaced by an order check: the `reviewPosted.ts` step runs after the reviewer (`id: claude`) and before the label removal.
+
+Unit tests: 698.
 
 ## Questions for the CTO
 
