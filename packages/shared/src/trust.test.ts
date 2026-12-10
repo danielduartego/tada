@@ -79,6 +79,30 @@ describe('the counting rules', () => {
     expect(m.total.caught).toEqual({ scanner: 2, tests: 3, deps: 2, aiReview: 1, human: 2 });
   });
 
+  it("tests failing on the PR's first commit (tests first, by design) aren't catches", () => {
+    const commits = [
+      { author: 'tada-bot', date: '2026-12-08T10:00:00Z' },
+      { author: 'tada-bot', date: '2026-12-08T11:00:00Z' },
+    ];
+    const m = computeTrust(
+      [
+        pr({
+          number: 15,
+          commits,
+          checks: [{ name: 'Unit tests', conclusion: 'failure', commit: 0 }],
+        }),
+        // A later commit failing is a real catch.
+        pr({
+          number: 16,
+          commits,
+          checks: [{ name: 'Unit tests', conclusion: 'failure', commit: 1 }],
+        }),
+      ],
+      { owner: OWNER, now: NOW },
+    );
+    expect(m.total.caught.tests).toBe(1);
+  });
+
   it("3. % of merged AI PRs that needed human changes: Daniel's commits after the first review, or the label", () => {
     const review = [{ user: OWNER, state: 'APPROVED', submittedAt: '2026-12-08T12:00:00Z' }];
     const m = computeTrust(
