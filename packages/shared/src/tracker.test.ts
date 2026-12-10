@@ -36,24 +36,34 @@ const TASKS = [
   task(2, 'blocked', 'Voice'),
   task(5, 'postponed'),
   task(6, 'in-progress', 'TaskTracker board'),
+  task(7, 'in-review', 'Agent lockdown'),
 ];
 
 describe('TaskTracker board', () => {
-  it('five columns in order: Postponed, Ready, In progress, Blocked, Done', () => {
+  it('six columns in order: Postponed, Ready, In progress, In review, Blocked, Done', () => {
     expect(TRACKER_COLUMNS.map((c) => c.label)).toEqual([
       'Postponed',
       'Ready',
       'In progress',
+      'In review',
       'Blocked',
       'Done',
     ]);
     expect(isTaskStatus('postponed')).toBe(true);
+    expect(isTaskStatus('in-review')).toBe(true);
     expect(isTaskStatus('maybe')).toBe(false);
   });
 
   it('groups tasks; Done newest first, the rest in task order', () => {
     const cols = boardColumns(TASKS);
-    expect(cols.map((c) => c.tasks.map((t) => t.number))).toEqual([[5], [4], [6], [2], [3, 1]]);
+    expect(cols.map((c) => c.tasks.map((t) => t.number))).toEqual([
+      [5],
+      [4],
+      [6],
+      [7],
+      [2],
+      [3, 1],
+    ]);
   });
 
   it('filters by words in id, number or title, and can hide Done', () => {
@@ -61,7 +71,7 @@ describe('TaskTracker board', () => {
     expect(filterTasks(TASKS, 'TASK-006', false).map((t) => t.number)).toEqual([6]);
     expect(filterTasks(TASKS, 'task board', false).map((t) => t.number)).toEqual([6]);
     expect(filterTasks(TASKS, '', true).some((t) => t.status === 'done')).toBe(false);
-    expect(filterTasks(TASKS, '', false)).toHaveLength(6);
+    expect(filterTasks(TASKS, '', false)).toHaveLength(7);
   });
 });
 
@@ -80,6 +90,12 @@ describe('the "?" marker (TASK-023)', () => {
 
   it('only the latest done task with questions, and blocked tasks', () => {
     expect(tasks.map((t) => needsAnswer(t, tasks))).toEqual([false, true, true, false]);
+  });
+
+  it('a task in review (an open PR) shows it while its report asks something (TASK-031)', () => {
+    const review = q(task(24, 'in-review'), null);
+    expect(needsAnswer(review, [...tasks, review])).toBe(true);
+    expect(needsAnswer(q(review, null, false), tasks)).toBe(false);
   });
 
   it('the latest done task without questions: no marker anywhere among done', () => {
