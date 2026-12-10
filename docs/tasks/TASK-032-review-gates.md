@@ -1,6 +1,6 @@
 # TASK-032: Risky paths, dependency gate, second-model review
 
-Status: ready
+Status: in-progress
 Deploy: none
 Spec: Daniel's plan steps 5–7
 

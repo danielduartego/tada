@@ -103,3 +103,32 @@ export function parseReport(md: string): ParsedReport {
     commitCandidates,
   };
 }
+
+/**
+ * Tasks whose PR is merged (TASK-032), from `git log` on main: a merge commit
+ * "Merge pull request #17 from <owner>/task/031-…" or a squash merge "TASK-033: … (#21)".
+ * Number → the merge time. Branches from other owners (forks) don't count.
+ */
+export function mergedTasks(
+  log: readonly { subject: string; date: string }[],
+  owner: string,
+): Map<number, string> {
+  const merge = new RegExp(`^Merge pull request #\\d+ from ${owner}/task/(\\d{3,})-`);
+  const squash = /^TASK-(\d{3,}): .*\(#\d+\)$/;
+  const out = new Map<number, string>();
+  for (const { subject, date } of log) {
+    const m = merge.exec(subject) ?? squash.exec(subject);
+    if (m && !out.has(Number(m[1]))) out.set(Number(m[1]), date);
+  }
+  return out;
+}
+
+/** The board's status: an in-review task whose PR is merged is done (TASK-032). */
+export function syncedStatus(
+  status: TaskStatus,
+  number: number,
+  merged: ReadonlyMap<number, string>,
+): { status: TaskStatus; doneAt: string | null } {
+  const at = merged.get(number);
+  return status === 'in-review' && at ? { status: 'done', doneAt: at } : { status, doneAt: null };
+}
