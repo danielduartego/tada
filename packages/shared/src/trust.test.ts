@@ -49,34 +49,105 @@ describe('the counting rules', () => {
     expect(m.total.aiMerged).toBe(1);
   });
 
-  it('2. catches per layer, each layer once per AI PR, from labels or failed checks', () => {
+  // Three commits; check runs carry the commit index and the time they finished.
+  const three = [
+    { author: 'tada-bot', date: '2026-12-08T10:00:00Z' },
+    { author: 'tada-bot', date: '2026-12-08T11:00:00Z' },
+    { author: 'tada-bot', date: '2026-12-08T12:00:00Z' },
+  ];
+  const run = (name: string, conclusion: string, commit: number, at: string) => ({
+    name,
+    conclusion,
+    commit,
+    at: `2026-12-08T${at}:00Z`,
+  });
+
+  it('2. catches per layer (TASK-034): a failure counts once a later commit makes the check pass', () => {
     const m = computeTrust(
       [
         pr({
           number: 10,
+          commits: three,
           checks: [
-            { name: 'CodeQL', conclusion: 'failure' },
-            { name: 'Unit tests', conclusion: 'failure' },
-            { name: 'Unit tests', conclusion: 'failure' },
-            { name: 'deps', conclusion: 'failure' },
-            { name: 'Lint', conclusion: 'failure' }, // not a test layer
+            run('CodeQL', 'failure', 1, '11:10'),
+            run('CodeQL', 'success', 2, '12:10'),
+            run('Unit tests', 'failure', 1, '11:10'),
+            run('Unit tests', 'failure', 1, '11:20'),
+            run('Unit tests', 'success', 2, '12:10'),
+            run('deps', 'failure', 1, '11:10'),
+            run('deps', 'success', 2, '12:10'),
+            run('Lint', 'failure', 1, '11:10'), // not a test layer
+            run('Lint', 'success', 2, '12:10'),
           ],
         }),
         pr({ number: 11, labels: ['ai-authored', 'caught:scanner', 'caught:ai-review'] }),
         pr({
           number: 12,
-          checks: [{ name: 'tests-first', conclusion: 'failure' }],
+          commits: three,
+          checks: [
+            run('tests-first', 'failure', 1, '11:10'),
+            run('tests-first', 'success', 2, '12:10'),
+          ],
           reviews: [
             { user: OWNER, state: 'CHANGES_REQUESTED', submittedAt: '2026-12-08T12:00:00Z' },
           ],
         }),
         pr({ number: 13, labels: ['ai-authored', 'caught:human', 'caught:deps', 'caught:tests'] }),
         // Not AI-authored: its failures aren't catches of AI code.
-        pr({ number: 14, labels: [], checks: [{ name: 'CodeQL', conclusion: 'failure' }] }),
+        pr({
+          number: 14,
+          labels: [],
+          commits: three,
+          checks: [run('CodeQL', 'failure', 1, '11:10'), run('CodeQL', 'success', 2, '12:10')],
+        }),
       ],
       { owner: OWNER, now: NOW },
     );
     expect(m.total.caught).toEqual({ scanner: 2, tests: 3, deps: 2, aiReview: 1, human: 2 });
+    expect(m.total.flakyRuns).toBe(0);
+  });
+
+  it('a failure that passes on a re-run of the same commit is flaky, not a catch', () => {
+    const m = computeTrust(
+      [
+        pr({
+          number: 17,
+          commits: three,
+          checks: [
+            run('Unit tests', 'failure', 2, '12:10'),
+            run('Unit tests', 'success', 2, '12:30'), // re-run, no new commit
+            run('CodeQL', 'failure', 1, '11:10'),
+            run('CodeQL', 'success', 1, '11:40'), // re-run passed before the next commit
+            run('CodeQL', 'success', 2, '12:10'),
+          ],
+        }),
+      ],
+      { owner: OWNER, now: NOW },
+    );
+    expect(m.total.caught.tests).toBe(0);
+    expect(m.total.caught.scanner).toBe(0);
+    expect(m.total.flakyRuns).toBe(2);
+  });
+
+  it("a failure that never passes isn't a catch; deps or tests-first passing on the same commit is Daniel's label, not flaky", () => {
+    const m = computeTrust(
+      [
+        pr({
+          number: 18,
+          commits: three,
+          checks: [
+            run('Unit tests', 'failure', 2, '12:10'), // never passed
+            run('deps', 'failure', 2, '12:10'),
+            run('deps', 'success', 2, '13:00'), // after deps-approved
+            run('tests-first', 'failure', 2, '12:10'),
+            run('tests-first', 'success', 2, '13:00'), // after no-tests
+          ],
+        }),
+      ],
+      { owner: OWNER, now: NOW },
+    );
+    expect(m.total.caught).toMatchObject({ tests: 0, deps: 0 });
+    expect(m.total.flakyRuns).toBe(0);
   });
 
   it("tests failing on the PR's first commit (tests first, by design) aren't catches", () => {
@@ -89,13 +160,19 @@ describe('the counting rules', () => {
         pr({
           number: 15,
           commits,
-          checks: [{ name: 'Unit tests', conclusion: 'failure', commit: 0 }],
+          checks: [
+            { name: 'Unit tests', conclusion: 'failure', commit: 0 },
+            { name: 'Unit tests', conclusion: 'success', commit: 1 },
+          ],
         }),
-        // A later commit failing is a real catch.
+        // A later commit failing, then fixed by the next one, is a real catch.
         pr({
           number: 16,
-          commits,
-          checks: [{ name: 'Unit tests', conclusion: 'failure', commit: 1 }],
+          commits: [...commits, { author: 'tada-bot', date: '2026-12-08T12:00:00Z' }],
+          checks: [
+            { name: 'Unit tests', conclusion: 'failure', commit: 1 },
+            { name: 'Unit tests', conclusion: 'success', commit: 2 },
+          ],
         }),
       ],
       { owner: OWNER, now: NOW },
@@ -221,7 +298,7 @@ describe('the Trust tab and the report', () => {
     { owner: OWNER, now: NOW },
   );
 
-  it('five cards with a value and a weekly trend each', () => {
+  it('six cards with a value and a weekly trend each, flaky runs last (TASK-034)', () => {
     const cards = trustCards(m);
     expect(cards.map((c) => c.label)).toEqual([
       'AI PRs merged',
@@ -229,7 +306,9 @@ describe('the Trust tab and the report', () => {
       'Needed human changes',
       'Blocked packages',
       'Open to merge',
+      'Flaky runs',
     ]);
+    expect(cards[5]).toMatchObject({ value: '0', trend: [0, 0] });
     expect(cards[0]).toMatchObject({ value: '2', trend: [1, 1] });
     expect(cards[1]).toMatchObject({ value: '1', trend: [0, 1] });
     expect(cards[1]!.detail).toContain('AI review 1');
@@ -242,6 +321,7 @@ describe('the Trust tab and the report', () => {
     expect(md).toContain('# Trust metrics');
     expect(md).toContain('| Metric | 2026-50 | 2026-51 | Total |');
     expect(md).toContain('| AI PRs merged | 1 | 1 | 2 |');
+    expect(md).toContain('| Flaky runs | 0 | 0 | 0 |');
     expect(md).not.toContain('TASK-080');
     expect(md).not.toContain('tada-bot');
   });

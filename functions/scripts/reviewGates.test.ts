@@ -148,4 +148,12 @@ describe('trust metrics job (TASK-033)', () => {
     expect(wf()).toContain('checks: read');
     expect(wf()).not.toMatch(/contents: write|pull-requests: write/);
   });
+
+  it('reads every check run, re-runs included, to tell catches from flaky runs (TASK-034)', () => {
+    expect(read('scripts/trust-metrics.ts')).toContain('check-runs?filter=all');
+  });
+
+  it('never opens a weekly PR: the report is refreshed in task PRs only (TASK-034)', () => {
+    expect(wf()).not.toMatch(/gh pr create|create-pull-request/);
+  });
 });
