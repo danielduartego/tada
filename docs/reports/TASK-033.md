@@ -82,7 +82,7 @@ One fix along the way: my first median used nearest rank, which gave 4 h where t
 
 | Suite | Tests | New |
 | --- | --- | --- |
-| Unit | 671 | 20:<br>- ISO weeks (incl. 53-week years), percentiles;<br>- each of the 5 rules, `not-counted`, weekly buckets, the start date;<br>- the 5 cards;<br>- the report (numbers only);<br>- the metrics doc paths;<br>- archive links;<br>- the tests-first skip (4);<br>- the AI review triggers and label removal;<br>- the metrics workflow |
+| Unit | 672 | 21:<br>- ISO weeks (incl. 53-week years), percentiles;<br>- each of the 5 rules, first-commit test failures, `not-counted`, weekly buckets, the start date;<br>- the 5 cards;<br>- the report (numbers only);<br>- the metrics doc paths;<br>- archive links;<br>- the tests-first skip (4);<br>- the AI review triggers and label removal;<br>- the metrics workflow |
 | Firestore rules | 63 | none |
 | Storage rules | 11 | none |
 | Functions (on the emulators) | 53 | none |
@@ -98,6 +98,19 @@ One fix along the way: my first median used nearest rank, which gave 4 h where t
 1. Review and merge. This PR touches code-owner paths: `.github/`, `scripts/trust-metrics.ts`, `packages/shared/src/paths.ts`, `functions/scripts/testsFirst*.ts`, `docs/security/`.
 2. After the Deploy run, start the job once: Actions › metrics › Run workflow. Then open TaskTracker › Trust.
 3. From then on it runs every Monday. The 4-week measurement starts at this merge.
+
+## AI review on this PR (#20)
+
+The second-model review (Sonnet) found 0 `[blocker]`, 2 `[should]` and 2 `[nit]`. I fixed all four:
+
+1. **[should] Test failures on the tests-only first commit counted as catches.**
+   - That commit fails by design, so the rule over-counted. It's a real bug, so I wrote the test first: 44d6d30, which failed with "expected 2 to be 1".
+   - Fix: check runs now carry their commit's index, and test failures on the first commit don't count.
+2. **[should] Too many API calls.** The job now fetches commits, reviews and check runs only for settled PRs (open ones never count).
+3. **[nit] Labels are only as trustworthy as who can add them.** METRICS.md now says so.
+4. **[nit] The start date relied silently on a branch prefix.** It's now the constant `MEASURE_START_BRANCH`, and the job logs when the measurement hasn't started.
+
+This counts toward the measurement itself: Daniel or the CTO may add `caught:ai-review` to #20.
 
 ## Decisions
 

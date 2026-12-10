@@ -18,6 +18,7 @@ These labels on PRs measure how much the AI writes, and which gate catches its m
 
 Rules:
 
+- The labels are only as trustworthy as who can set them: anyone with triage access (the bot too) can add `caught:*`, `human-changes` and `ai-authored`. Only `deps-approved` and `no-tests` are checked for the owner.
 - Add a `caught:*` label for each gate that caught something real, even if several did. A false alarm gets no label; note it in the PR instead.
 - Add the labels before merging, or soon after; TaskTracker reads them from the merged PRs.
 - `ai-authored` PRs without any `caught:*` or `human-changes` label count as "merged clean".
@@ -30,7 +31,7 @@ Rules:
 - **AI PRs merged:** merged PRs labelled `ai-authored`.
 - **Issues caught** (AI PRs only, each layer at most once per PR):
   - scanner: `caught:scanner`, or a failed CodeQL check;
-  - tests: `caught:tests`, or a failed Unit tests, Rules tests, Functions tests or tests-first check;
+  - tests: `caught:tests`, or a failed Unit tests, Rules tests, Functions tests or tests-first check on any commit but the PR's first (tests first: it fails by design);
   - dependency gate: `caught:deps`, or a failed `deps` check;
   - AI review: `caught:ai-review`;
   - human: `caught:human`, or Daniel requesting changes in a review.

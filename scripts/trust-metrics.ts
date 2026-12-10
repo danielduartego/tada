@@ -19,6 +19,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import {
   computeTrust,
   isoWeek,
+  MEASURE_START_BRANCH,
   trackerMetricsDoc,
   trackerMetricsWeekDoc,
   trustReport,
@@ -88,9 +89,9 @@ async function facts(p: Pull): Promise<PrFacts> {
   ]);
   const checks = (
     await Promise.all(
-      commits.map((c) =>
-        api<CheckRuns>(`repos/${REPO}/commits/${c.sha}/check-runs?per_page=100`).then(
-          (r) => r.check_runs,
+      commits.map((c, i) =>
+        api<CheckRuns>(`repos/${REPO}/commits/${c.sha}/check-runs?per_page=100`).then((r) =>
+          r.check_runs.map((run) => ({ ...run, commit: i })),
         ),
       ),
     )
@@ -111,17 +112,22 @@ async function facts(p: Pull): Promise<PrFacts> {
     reviews: reviews
       .filter((r) => r.submitted_at)
       .map((r) => ({ user: r.user?.login ?? '', state: r.state, submittedAt: r.submitted_at! })),
-    checks: checks.map((c) => ({ name: c.name, conclusion: c.conclusion })),
+    checks: checks.map((c) => ({ name: c.name, conclusion: c.conclusion, commit: c.commit })),
   };
 }
 
 const pulls = await pages<Pull>(`repos/${REPO}/pulls?state=all`);
 const prs: PrFacts[] = [];
-for (const p of pulls) prs.push(await facts(p)); // one PR at a time: gentle on the API
+// Only settled PRs count, so open ones skip the per-commit calls (1 + commits calls per PR).
+for (const p of pulls.filter((p) => p.closed_at)) prs.push(await facts(p)); // one at a time
 const now = Date.now();
 const metrics = computeTrust(prs, { owner: OWNER, now });
 const report = trustReport(metrics);
-console.log(`Trust metrics: ${pulls.length} PRs read, ${metrics.weeks.length} weeks`);
+console.log(
+  `Trust metrics: ${pulls.length} PRs, ${prs.length} settled, ${metrics.weeks.length} weeks`,
+);
+if (!metrics.measureStart)
+  console.log(`No merged ${MEASURE_START_BRANCH}* PR yet: the 4-week measurement hasn't started.`);
 console.log(report);
 
 const arg = (flag: string) => {

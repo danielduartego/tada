@@ -16,8 +16,8 @@ export interface PrFacts {
   /** Commit authors' GitHub logins (null when the email isn't linked) and commit dates. */
   commits: { author: string | null; date: string }[];
   reviews: { user: string; state: string; submittedAt: string }[];
-  /** Every check run on every commit of the PR. */
-  checks: { name: string; conclusion: string | null }[];
+  /** Every check run on every commit of the PR; `commit` is the commit's index (0 = first). */
+  checks: { name: string; conclusion: string | null; commit?: number }[];
 }
 
 export interface Caught {
@@ -56,6 +56,8 @@ export interface TrustMetrics {
 }
 
 export const MEASURE_DAYS = 28;
+/** The 4-week measurement starts when the PR from this branch prefix merges. */
+export const MEASURE_START_BRANCH = 'task/033-';
 const SCANNER_CHECKS = (name: string) => name === 'CodeQL' || name.startsWith('Analyze (');
 const TEST_CHECKS = new Set([
   'Unit tests',
@@ -93,6 +95,18 @@ export function median(values: readonly number[]): number | null {
 const failed = (pr: PrFacts, match: (name: string) => boolean) =>
   pr.checks.some((c) => c.conclusion === 'failure' && match(c.name));
 
+/**
+ * Test failures that count as catches: not on the PR's first commit, which holds only the new
+ * tests and fails by design (tests first, TASK-031).
+ */
+const testsFailed = (pr: PrFacts) =>
+  pr.checks.some(
+    (c) =>
+      c.conclusion === 'failure' &&
+      TEST_CHECKS.has(c.name) &&
+      !(c.commit === 0 && pr.commits.length > 1),
+  );
+
 function values(prs: readonly PrFacts[], owner: string): MetricValues {
   const ai = prs.filter((p) => p.labels.includes('ai-authored'));
   const merged = ai.filter((p) => p.mergedAt);
@@ -114,7 +128,7 @@ function values(prs: readonly PrFacts[], owner: string): MetricValues {
     aiMerged: merged.length,
     caught: {
       scanner: count((p) => has(p, 'caught:scanner') || failed(p, SCANNER_CHECKS)),
-      tests: count((p) => has(p, 'caught:tests') || failed(p, (n) => TEST_CHECKS.has(n))),
+      tests: count((p) => has(p, 'caught:tests') || testsFailed(p)),
       deps: count((p) => has(p, 'caught:deps') || failed(p, (n) => n === 'deps')),
       aiReview: count((p) => has(p, 'caught:ai-review')),
       human: count(
@@ -145,7 +159,8 @@ export function computeTrust(
     const week = isoWeek((p.mergedAt ?? p.closedAt)!);
     byWeek.set(week, [...(byWeek.get(week) ?? []), p]);
   }
-  const start = all.find((p) => p.headRef.startsWith('task/033-') && p.mergedAt)?.mergedAt ?? null;
+  const start =
+    all.find((p) => p.headRef.startsWith(MEASURE_START_BRANCH) && p.mergedAt)?.mergedAt ?? null;
   const since = prs.map((p) => p.createdAt).sort()[0] ?? null;
   return {
     generatedAt: new Date(opts.now).toISOString(),
