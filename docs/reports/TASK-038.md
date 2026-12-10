@@ -73,7 +73,10 @@ AssertionError: … ai-review.yml … to contain 'functions/scripts/reviewPosted
 
 ## Deploys after merge
 
-Nothing. Only scripts, workflows, docs and `packages/shared/src/trust.ts`, which the apps import but which only TaskTracker's Trust tab uses. By the path rules, `packages/shared/` deploys **functions, admin and tv**; the Trust tab is the only visible use.
+**functions, admin and tv**, because `packages/shared/src/trust.ts` changed. The task's `Deploy` field says none, but the Deploy workflow follows the path rules.
+- Only the admin's TaskTracker uses the changed code (the Trust tab).
+- The functions and the TV redeploy unchanged.
+- The `ai-review` workflow change takes effect for PRs opened after the merge.
 
 ## Questions for the CTO
 
