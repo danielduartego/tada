@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   TRACKER_COLUMNS,
   boardColumns,
+  commitUrl,
   filterTasks,
   isTaskStatus,
   needsAnswer,
@@ -109,5 +110,17 @@ describe('the "?" marker (TASK-023)', () => {
       q(task(6, 'done'), '2026-12-07T12:00:00Z'),
     ];
     expect(same.map((t) => needsAnswer(t, same))).toEqual([false, true]);
+  });
+});
+
+describe('commit links (TASK-033)', () => {
+  it('TASK-001 to 027 live in the private archive; TASK-028 onward in the public repo', () => {
+    expect(commitUrl(1, 'abc1234')).toBe(
+      'https://github.com/danielduartego/tada-archive/commit/abc1234',
+    );
+    expect(commitUrl(27, 'abc1234')).toBe(
+      'https://github.com/danielduartego/tada-archive/commit/abc1234',
+    );
+    expect(commitUrl(28, 'abc1234')).toBe('https://github.com/danielduartego/tada/commit/abc1234');
   });
 });

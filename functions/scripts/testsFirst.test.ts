@@ -3,6 +3,7 @@ import {
   firstCommitProblems,
   groupTests,
   noTestsApproved,
+  skipReason,
   suiteCommand,
   suiteOf,
   testFiles,
@@ -142,5 +143,35 @@ describe('the no-tests label counts only when the owner added it', () => {
     expect(noTestsApproved([labeled('daniel'), unlabeled('tada-bot')], 'daniel')).toBe(false);
     expect(noTestsApproved([labeled('daniel', 'ai-authored')], 'daniel')).toBe(false);
     expect(noTestsApproved([{ event: 'commented' }], 'daniel')).toBe(false);
+  });
+});
+
+describe('when tests-first skips (TASK-033)', () => {
+  const owner = 'daniel';
+  const labeled = (login: string) => ({
+    event: 'labeled',
+    label: { name: 'no-tests' },
+    actor: { login },
+  });
+
+  it('Dependabot PRs pass by themselves (CI, deps and the AI review still apply)', () => {
+    expect(skipReason({ author: 'dependabot[bot]', labels: [], events: [], owner })).toBe(
+      'dependabot',
+    );
+  });
+
+  it("no-tests skips only when the owner added it; anyone else's label fails the check", () => {
+    expect(
+      skipReason({ author: 'bot', labels: ['no-tests'], events: [labeled(owner)], owner }),
+    ).toBe('no-tests');
+    expect(
+      skipReason({ author: 'bot', labels: ['no-tests'], events: [labeled('bot')], owner }),
+    ).toBe('not-approved');
+  });
+
+  it('everything else runs the tests', () => {
+    expect(skipReason({ author: 'bot', labels: ['ai-authored'], events: [], owner })).toBeNull();
+    // A user merely named like Dependabot is not Dependabot.
+    expect(skipReason({ author: 'dependabot', labels: [], events: [], owner })).toBeNull();
   });
 });

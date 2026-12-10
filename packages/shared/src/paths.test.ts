@@ -67,3 +67,12 @@ describe('paths', () => {
     expect(paths.developmentContentDoc('3y')).toBe('content/development/ages/3y');
   });
 });
+
+describe('TaskTracker metrics docs (TASK-033)', () => {
+  it('tracker/metrics and a weekly snapshot tracker/metrics-YYYY-WW', () => {
+    expect(paths.trackerMetricsDoc()).toBe('tracker/metrics');
+    expect(paths.trackerMetricsWeekDoc('2026-50')).toBe('tracker/metrics-2026-50');
+    expect(() => paths.trackerMetricsWeekDoc('2026/50')).toThrow();
+    expect(() => paths.trackerMetricsWeekDoc('50')).toThrow();
+  });
+});
