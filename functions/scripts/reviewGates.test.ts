@@ -1,0 +1,151 @@
+/**
+ * Review gates (TASK-032): code owners for risky paths, the measurement labels, the AI review
+ * workflow (comment only, another model), branch protection and the deploy account's access.
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..');
+const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
+
+const codeowners = () =>
+  read('.github/CODEOWNERS')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+    .map((l) => {
+      const [pattern, ...owners] = l.split(/\s+/);
+      return { pattern: pattern!, owners };
+    });
+
+describe('risky paths need the code owner (TASK-032)', () => {
+  it('covers the paths the task names, all owned by Daniel', () => {
+    const patterns = codeowners().map((c) => c.pattern);
+    for (const p of [
+      '/firestore/',
+      '/storage/',
+      '/functions/src/',
+      '/apps/*/src/lib/firebase*',
+      '/.github/',
+      '/.claude/',
+      'package.json',
+      '/package-lock.json',
+      '/scripts/setup-*',
+    ])
+      expect(patterns, p).toContain(p);
+    for (const c of codeowners()) expect(c.owners, c.pattern).toEqual(['@danielduartego']);
+  });
+
+  it('every pattern is explained in docs/security/RISK-PATHS.md', () => {
+    const doc = read('docs/security/RISK-PATHS.md');
+    for (const c of codeowners()) expect(doc, c.pattern).toContain('`' + c.pattern + '`');
+  });
+});
+
+describe('measurement labels', () => {
+  it('docs/security/METRICS.md says when to add each one', () => {
+    const doc = read('docs/security/METRICS.md');
+    for (const label of [
+      'ai-authored',
+      'caught:scanner',
+      'caught:tests',
+      'caught:deps',
+      'caught:ai-review',
+      'caught:human',
+      'human-changes',
+      'deps-approved',
+      'no-tests',
+      'not-counted',
+      'ai-review',
+    ])
+      expect(doc, label).toContain('`' + label + '`');
+  });
+});
+
+describe('second-model review', () => {
+  const wf = () => read('.github/workflows/ai-review.yml');
+
+  it("runs on PRs with Daniel's subscription token and another model than the author's", () => {
+    expect(wf()).toContain('claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
+    expect(wf()).toMatch(/--model claude-sonnet-/);
+    expect(wf()).not.toMatch(/--model claude-opus-/);
+  });
+
+  it('comments only: it can never approve, request changes, push or merge', () => {
+    const tools = /--allowedTools "([^"]+)"/.exec(wf())?.[1] ?? '';
+    expect(tools).toContain('mcp__github_inline_comment__create_inline_comment');
+    expect(tools).toContain('Bash(gh pr comment:*)');
+    expect(tools).not.toMatch(/gh pr review|gh pr merge|git push|Edit|Write/);
+    expect(wf()).toMatch(/contents: read/);
+  });
+
+  it('tags findings [blocker], [should], [nit]', () => {
+    for (const tag of ['[blocker]', '[should]', '[nit]']) expect(wf()).toContain(tag);
+  });
+});
+
+describe('branch protection (scripts/protect-main.sh)', () => {
+  const body = () => {
+    const out = execFileSync('bash', [join(ROOT, 'scripts/protect-main.sh'), '--dry-run'], {
+      encoding: 'utf8',
+    });
+    return JSON.parse(out.split('\n').slice(1).join('\n')) as {
+      required_status_checks: { checks: { context: string }[] };
+      required_pull_request_reviews: { require_code_owner_reviews?: boolean };
+    };
+  };
+
+  it('requires code owner review and the dependency gate', () => {
+    const b = body();
+    expect(b.required_pull_request_reviews.require_code_owner_reviews).toBe(true);
+    const checks = b.required_status_checks.checks.map((c) => c.context);
+    expect(checks).toContain('deps');
+    expect(checks).toContain('tests-first');
+  });
+});
+
+describe('deploy account (scripts/setup-github-deploy.sh)', () => {
+  it('may act as the App Engine default account the functions deploy checks', () => {
+    const out = execFileSync('bash', [join(ROOT, 'scripts/setup-github-deploy.sh'), '--dry-run'], {
+      encoding: 'utf8',
+    });
+    const line = out.split('\n').find((l) => l.includes('mytada@appspot.gserviceaccount.com'));
+    expect(line).toContain('roles/iam.serviceAccountUser');
+  });
+});
+
+describe('one AI review per PR, more on request (TASK-033)', () => {
+  const wf = () => read('.github/workflows/ai-review.yml');
+  const types = () =>
+    /types: \[([^\]]+)\]/
+      .exec(wf())?.[1]
+      ?.split(',')
+      .map((t) => t.trim());
+
+  it('runs when a PR opens or leaves draft, and when Daniel adds the ai-review label', () => {
+    expect(types()).toEqual(['opened', 'ready_for_review', 'labeled']);
+    expect(wf()).toContain("github.event.label.name == 'ai-review'");
+    expect(wf()).toContain('github.event.sender.login == github.repository_owner');
+  });
+
+  it('removes the ai-review label after the run', () => {
+    expect(wf()).toMatch(/--remove-label ai-review/);
+  });
+});
+
+describe('trust metrics job (TASK-033)', () => {
+  const wf = () => read('.github/workflows/metrics.yml');
+
+  it('runs on Mondays and on demand, signed in with Workload Identity, read-only on GitHub', () => {
+    expect(wf()).toMatch(/cron: '[0-9]+ [0-9]+ \* \* 1'/);
+    expect(wf()).toContain('workflow_dispatch');
+    expect(wf()).toContain('google-github-actions/auth@');
+    expect(wf()).toContain('scripts/trust-metrics.ts');
+    expect(wf()).toContain('pull-requests: read');
+    expect(wf()).toContain('checks: read');
+    expect(wf()).not.toMatch(/contents: write|pull-requests: write/);
+  });
+});

@@ -1,0 +1,100 @@
+# Dependency gate (TASK-032): a new or upgraded direct dependency, or a new high or critical
+# advisory, fails the PR until Daniel adds `deps-approved`. Dependabot PRs go through it too.
+# It never installs the PR's packages. deps-comment.yml posts the result as a PR comment
+# (this run's token is read-only for Dependabot and forks).
+name: deps
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  issues: read # who added deps-approved
+
+concurrency:
+  group: deps-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  deps:
+    name: deps
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Base checkout and the gate's rules (from the base branch when it has them)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach .deps-base "$BASE"
+          if [ -f .deps-base/functions/scripts/depsGate.ts ]; then
+            cp .deps-base/functions/scripts/depsGate.ts "$RUNNER_TEMP/depsGate.ts"
+          else
+            cp functions/scripts/depsGate.ts "$RUNNER_TEMP/depsGate.ts"
+          fi
+
+      - name: npm audit (lockfile only, base and head)
+        run: |
+          (cd .deps-base && npm audit --package-lock-only --json > "$RUNNER_TEMP/audit-base.json" || true)
+          npm audit --package-lock-only --json > "$RUNNER_TEMP/audit-head.json" || true
+          npm audit --package-lock-only --audit-level=high || echo "npm audit: high or critical advisories at the head (only new ones fail the gate)"
+
+      - name: osv-scanner (head)
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        continue-on-error: true
+        with:
+          scan-args: |-
+            --format=json
+            --output=osv-head.json
+            --lockfile=package-lock.json
+      - name: osv-scanner (base)
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        continue-on-error: true
+        with:
+          scan-args: |-
+            --format=json
+            --output=osv-base.json
+            --lockfile=package-lock.json:.deps-base/package-lock.json
+
+      - name: Who added deps-approved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$PR/events" > "$RUNNER_TEMP/events.json" || echo '[]' > "$RUNNER_TEMP/events.json"
+
+      - name: Gate
+        env:
+          OWNER: ${{ github.repository_owner }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          echo "$PR" > "$RUNNER_TEMP/out/pr.txt"
+          node --experimental-strip-types "$RUNNER_TEMP/depsGate.ts" \
+            --base .deps-base --head . \
+            --audit-base "$RUNNER_TEMP/audit-base.json" --audit-head "$RUNNER_TEMP/audit-head.json" \
+            --osv-base osv-base.json --osv-head osv-head.json \
+            --events "$RUNNER_TEMP/events.json" --owner "$OWNER" \
+            --out "$RUNNER_TEMP/out/comment.md" --result "$RUNNER_TEMP/out/result.txt"
+          cat "$RUNNER_TEMP/out/comment.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deps-gate
+          path: ${{ runner.temp }}/out/
+          retention-days: 7
+
+      - name: Verdict
+        run: |
+          if [ "$(cat "$RUNNER_TEMP/out/result.txt")" != ok ]; then
+            echo "::error title=Dependency gate::New or upgraded direct dependencies or new high advisories. Daniel reviews them and adds the deps-approved label."
+            exit 1
+          fi

@@ -1,6 +1,6 @@
 /**
  * TaskTracker sync (TASK-022): reads every docs/tasks/TASK-*.md and its report, adds dates
- * and commits from git, and writes the board to tracker/board. The last step of every ship.
+ * and commits from git, and writes the board to tracker/board. The Deploy workflow runs it after every merge.
  *
  *   npm run tracker:sync                          # production (mytada), Application Default Credentials
  *   npm run tracker:sync -- --dry                 # print the board, write nothing
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { trackerBoardDoc, type TrackerBoard, type TrackerTask } from '@tada/shared';
-import { parseReport, parseTask } from './trackerParse';
+import { mergedTasks, parseReport, parseTask, syncedStatus } from './trackerParse';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '../..');
 const git = (...args: string[]): string => {
@@ -28,6 +28,15 @@ const git = (...args: string[]): string => {
   }
 };
 const isCommit = (h: string) => git('cat-file', '-t', h) === 'commit';
+
+/** Task PRs merged into this checkout's history (the Deploy workflow runs on main). */
+const merged = mergedTasks(
+  git('log', '--first-parent', '--format=%cI%x09%s', 'HEAD')
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => ({ date: l.slice(0, l.indexOf('\t')), subject: l.slice(l.indexOf('\t') + 1) })),
+  'danielduartego',
+);
 
 function buildBoard(): TrackerBoard {
   const files = readdirSync(join(ROOT, 'docs/tasks'))
@@ -50,12 +59,15 @@ function buildBoard(): TrackerBoard {
       t.status === 'done'
         ? git('log', '-1', '--format=%aI', '-G', '^Status: done', '--', file)
         : '';
+    // TASK-032: a task in review whose PR is merged is done (the bot never pushes to main).
+    const synced = syncedStatus(t.status, t.number, merged);
     return {
       ...t,
+      status: synced.status,
       file,
       report: hasReport ? reportPath : null,
       createdAt: created || null,
-      doneAt: done || null,
+      doneAt: synced.doneAt ?? (done || null),
       commits: r.commitCandidates.filter(isCommit),
       openQuestions: r.openQuestions,
       blocked: r.blocked,

@@ -4,7 +4,14 @@
  * `tracker: true` claim). Pure types and board helpers for the page and the sync script.
  */
 
-export const TASK_STATUSES = ['postponed', 'ready', 'in-progress', 'blocked', 'done'] as const;
+export const TASK_STATUSES = [
+  'postponed',
+  'ready',
+  'in-progress',
+  'in-review',
+  'blocked',
+  'done',
+] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 /** The board's columns, left to right. */
@@ -12,6 +19,8 @@ export const TRACKER_COLUMNS: readonly { status: TaskStatus; label: string }[] =
   { status: 'postponed', label: 'Postponed' },
   { status: 'ready', label: 'Ready' },
   { status: 'in-progress', label: 'In progress' },
+  // TASK-031: the PR is open, waiting for Daniel's review and merge.
+  { status: 'in-review', label: 'In review' },
   { status: 'blocked', label: 'Blocked' },
   { status: 'done', label: 'Done' },
 ];
@@ -89,9 +98,20 @@ function latestDone(tasks: readonly TrackerTask[]): TrackerTask | undefined {
 /**
  * The "?" marker (CTO, TASK-023): the CTO answers each report's questions before writing
  * the next task, so only the latest done task can still be waiting (if its report asks
- * something), plus every blocked task. Older done tasks never show it.
+ * something), plus every blocked task, and a task in review whose report asks something
+ * (TASK-031). Older done tasks never show it.
  */
 export function needsAnswer(task: TrackerTask, tasks: readonly TrackerTask[]): boolean {
   if (task.status === 'blocked') return true;
+  if (task.status === 'in-review') return task.openQuestions;
   return task.status === 'done' && task.openQuestions && latestDone(tasks)?.id === task.id;
+}
+
+/**
+ * A task's commit on GitHub (TASK-033): TASK-001 to 027 were built before the public repo
+ * (TASK-028), so their commits live in the private archive.
+ */
+export function commitUrl(taskNumber: number, hash: string): string {
+  const repo = taskNumber <= 27 ? 'tada-archive' : 'tada';
+  return `https://github.com/danielduartego/${repo}/commit/${hash}`;
 }

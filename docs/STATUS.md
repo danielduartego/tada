@@ -2,6 +2,16 @@
 
 Maintained by the CTO. Latest first.
 
+- 2026-12-09: TASK-032 in review (PR #18): CODEOWNERS, dependency gate, Claude Sonnet review, merged = done in tracker; post-merge deploy of #17 failed on App Engine SA ActAs (nothing released), fixed in setup script. CTO review OK. Answers in TASK-033: Dependabot skips tests-first; AI review once per PR plus on-demand label. Daniel chose to keep gcloud/firebase logins (accepted risk, deny rules) and revoke ADC only.
+
+- 2026-12-09: TASK-031 in review: first bot PR (agent allow/deny lists, PR-only /next, tests-first check, protect-main script). CTO review: OK to merge. Answers folded into TASK-032 (merged PR = done via tracker sync; `no-tests` label for refactors).
+
+- 2026-12-09: TASK-030 done; Daniel ran the deploy setup and set the repo variables; bot account `danielduartego-tadabot` added (classic token, repo + workflow, stored in gitignored `.claude/settings.local.json`). CTO answers: Q1 moot (setup done, deploys only via Actions); Q2 yes, every merge including Dependabot needs Daniel's approval (branch protection in TASK-031/032).
+
+- 2026-12-09: TASK-029 done: baseline committed (CodeQL 0, secrets 0, Dependabot 52 advisories in 11 transitive packages, 6 in production deps). CTO answers: Dependabot PRs #1–#5 wait for the gates and go through them in TASK-032 (first measured scanner catches); Firebase 13 major gets its own task; keep CodeQL Python.
+
+- 2026-12-09: TASK-028 done: public repo danielduartego/tada (fresh history, scrubbed; CTO spot-check found no personal data in text files); old repo archived as tada-archive. CTO answer: tracker links old commits to tada-archive (folded into TASK-033).
+
 - 2026-12-09: **Trustworthy AI code program.** Daniel's line: "I make AI-built software something a business can trust." TaDa is the public demo; Tatersal Digital follows. Decisions: fresh, cleaned public repo (old repo archived private); second-model review with another Claude model via the GitHub Action on Daniel's subscription; Daniel is the only approver; Claude Code gets a bot GitHub account. Tasks TASK-028 to 033: public repo, baseline scan, CI and deploy on merge (Workload Identity, no keys), agent lockdown and PR flow, risky paths + dependency gate + AI review, metrics in TaskTracker. Measure 4 weeks after TASK-033 merges.
 
 - 2026-12-08: TASK-027 done: slow-TV tip in admin TVs. No ready tasks.

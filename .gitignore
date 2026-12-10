@@ -43,3 +43,6 @@ dist-apk/
 # Raw Firebase console snippets (values live in apps/*/.env.local)
 docs/Admin.txt
 docs/TV.txt
+
+# Claude Code local settings (bot token): never commit
+.claude/settings.local.json
