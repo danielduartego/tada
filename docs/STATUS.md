@@ -2,6 +2,10 @@
 
 Maintained by the CTO. Latest first.
 
+- 2026-12-10: Daniel wants to share the public repo in job applications. CTO check: no personal data or secrets in main; README understates the live guardrails and has no visuals or proof links. TASK-037 opened (portfolio README).
+
+- 2026-12-10: TASK-035 merged (Firebase 13, closes #5). TASK-036 in review: Node 24 LTS everywhere, functions on nodejs24 (GA). CTO review OK. Pipeline complete; next: features and the game brainstorm.
+
 - 2026-12-09: TASK-035 in review: Firebase 13.5 upgrade; only real break was signOut() can reject (fixed); clears the grpc advisories; closes #5. CTO review OK; needs deps-approved. CTO answer: move to Node 24 LTS now (TASK-036); functions runtime moves only if nodejs24 is GA.
 
 - 2026-12-09: TASK-034 merged. TASK-035 (Firebase 13) switched to ready; it replaces and closes Dependabot #5.
