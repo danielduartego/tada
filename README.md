@@ -15,10 +15,6 @@ A family TV app written by AI agents, shipped only through tests, scanners and h
 
 On the living-room TV (Fire TV), kids work through their morning routine with the remote, unlock cartoons or a team game when everyone is ready, and see how long until they leave. Parents run it from their phone.
 
-<p align="center">
-  <img src="docs/readme/demo.gif" alt="Demo: finishing the last tasks with the remote, the Ta-da screen, then Play opens Team Quest" width="720">
-</p>
-
 ## How it's built
 
 <p align="center">
@@ -64,6 +60,12 @@ As of 2026-12-10. **4-week measurement in progress** (2026-12-10 to 2027-01-07).
 Updated weekly by [`scripts/trust-metrics.ts`](scripts/trust-metrics.ts); the full table is in [`METRICS-REPORT.md`](docs/security/METRICS-REPORT.md).
 
 ## What the app does
+
+<p align="center">
+  <img src="docs/readme/demo.gif" alt="Demo: finishing the last tasks with the remote, the Ta-da screen, then Play opens Team Quest" width="720">
+</p>
+
+Finishing the last tasks with the remote, Ta-da, then Play opens Team Quest.
 
 <table>
   <tr>
