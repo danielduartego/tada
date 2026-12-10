@@ -32,7 +32,8 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
+      - id: claude
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -67,3 +68,10 @@ jobs:
           claude_args: |
             --model claude-sonnet-5-5
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Grep,Glob"
+
+      # Only the final result text (an error message), never the full transcript.
+      - name: Why the review failed
+        if: failure() && steps.claude.outputs.execution_file != ''
+        env:
+          OUT: ${{ steps.claude.outputs.execution_file }}
+        run: jq -r '[.[] | select(.type == "result")] | last | .result // "no result text"' "$OUT" | head -c 2000

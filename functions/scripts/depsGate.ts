@@ -282,7 +282,7 @@ const readJson = (file: string | undefined): unknown => {
 async function fetchMeta(name: string, version: string): Promise<PackageMeta> {
   const meta: PackageMeta = {};
   try {
-    const r = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}/${version}`);
+    const r = await fetch(`https://registry.npmjs.org/${name.replaceAll('/', '%2f')}/${version}`);
     if (r.ok)
       meta.maintainers = ((await r.json()) as { maintainers?: unknown[] }).maintainers?.length;
     const d = await fetch(`https://api.npmjs.org/downloads/point/last-week/${name}`);
