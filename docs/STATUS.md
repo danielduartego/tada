@@ -2,6 +2,8 @@
 
 Maintained by the CTO. Latest first.
 
+- 2026-12-09: TASK-033 in review (PR #20): Trust metrics, Dependabot skips tests-first, AI review once per PR. First measured catch: the AI review found 2 [should] and 2 [nit] on #20, fixed before merge. CTO answers: count a failed check as a catch only if code changed before it passed (else flaky); no weekly metrics PR. TASK-034 opened; TASK-035 (Firebase 13) postponed.
+
 - 2026-12-09: TASK-032 in review (PR #18): CODEOWNERS, dependency gate, Claude Sonnet review, merged = done in tracker; post-merge deploy of #17 failed on App Engine SA ActAs (nothing released), fixed in setup script. CTO review OK. Answers in TASK-033: Dependabot skips tests-first; AI review once per PR plus on-demand label. Daniel chose to keep gcloud/firebase logins (accepted risk, deny rules) and revoke ADC only.
 
 - 2026-12-09: TASK-031 in review: first bot PR (agent allow/deny lists, PR-only /next, tests-first check, protect-main script). CTO review: OK to merge. Answers folded into TASK-032 (merged PR = done via tracker sync; `no-tests` label for refactors).
