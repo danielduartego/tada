@@ -16,31 +16,31 @@
 
 Run from the repo root.
 
-| Command                                                    | What it does                                                                                                         |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`                                              | Emulators + TV + admin together                                                                                      |
-| `npm run dev:tv`                                           | TV app on http://localhost:5173 (also on the LAN, for the Firestick)                                                 |
-| `npm run dev:admin`                                        | Admin on http://localhost:5174                                                                                       |
-| `npm test`                                                 | Vitest unit tests, all workspaces (`npm run test:watch` to watch)                                                    |
-| `npm run test:rules`                                       | Firestore + Storage rules tests (`firestore/rules.test.ts`, `storage/storage.test.ts`) on emulators                  |
-| `npm run test:functions`                                   | Callable integration tests (`functions/src/*.emulator.test.ts`) on Firestore + Auth emulators                        |
-| `npm run emulators`                                        | Auth, Firestore, Functions and Storage emulators and UI (project `demo-tada`)                                        |
-| `npm run seed`                                             | Write the demo family into the running emulator (`SEED_PARENT_UID=<uid>` to link a sign-in)                          |
-| `npm run seed:content`                                     | Write Growing Up content to production `mytada` (ADC; idempotent); emulator if `FIRESTORE_EMULATOR_HOST`             |
-| `npm run backfill:names`                                   | One-off: ask kidNameVoice for name clips for kids that have none (`-- --check` read only; ADC; idempotent)           |
-| `npm run migrate:buddies`                                  | One-off: give every kid a buddy and a new-palette colour (`-- --check` read only; ADC; idempotent)                   |
-| `npm run tracker:sync`                                     | TaskTracker: every task's state → `tracker/board` on `mytada` (ADC; `-- --dry` prints only). Last step of every ship |
-| `npm run tracker:grant`                                    | One-off: `-- <email> [--revoke]` sets the `tracker: true` claim that may read the board (ADC)                        |
-| `npm run check`                                            | lint + typecheck + unit tests + rules tests + functions emulator tests                                               |
-| `npm run typecheck`                                        | `tsc` in every workspace                                                                                             |
-| `npm run lint` / `npm run format` / `npm run format:check` | ESLint / Prettier                                                                                                    |
-| `npm run build`                                            | Build all workspaces (apps → `dist/`, functions → `functions/dist/`)                                                 |
-| `npm run deploy:rules`                                     | Rules tests, then deploy Firestore rules + indexes and Storage rules                                                 |
-| `npm run deploy:functions`                                 | lint/typecheck/test, then deploy functions (add `-- --only functions:<name>` style targets by hand)                  |
-| `npm run deploy:admin` / `deploy:tv`                       | Unit tests + build, then deploy that Hosting site                                                                    |
-| `npm run deploy:all`                                       | `check` + build, then deploy Firestore, functions and both sites                                                     |
-| `npm run tv:apk`                                           | Web build → `cap sync` → Gradle release (JDK 21) → `apps/tv/dist-apk/TaDa-<version>-firetv.apk`                      |
-| `npm run tv:install`                                       | `tv:apk` + `adb connect`/`install -r` to `$FIRETV` (required)                                                        |
+| Command                                                    | What it does                                                                                                           |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                                              | Emulators + TV + admin together                                                                                        |
+| `npm run dev:tv`                                           | TV app on http://localhost:5173 (also on the LAN, for the Firestick)                                                   |
+| `npm run dev:admin`                                        | Admin on http://localhost:5174                                                                                         |
+| `npm test`                                                 | Vitest unit tests, all workspaces (`npm run test:watch` to watch)                                                      |
+| `npm run test:rules`                                       | Firestore + Storage rules tests (`firestore/rules.test.ts`, `storage/storage.test.ts`) on emulators                    |
+| `npm run test:functions`                                   | Callable integration tests (`functions/src/*.emulator.test.ts`) on Firestore + Auth emulators                          |
+| `npm run emulators`                                        | Auth, Firestore, Functions and Storage emulators and UI (project `demo-tada`)                                          |
+| `npm run seed`                                             | Write the demo family into the running emulator (`SEED_PARENT_UID=<uid>` to link a sign-in)                            |
+| `npm run seed:content`                                     | Write Growing Up content to production `mytada` (ADC; idempotent); emulator if `FIRESTORE_EMULATOR_HOST`               |
+| `npm run backfill:names`                                   | One-off: ask kidNameVoice for name clips for kids that have none (`-- --check` read only; ADC; idempotent)             |
+| `npm run migrate:buddies`                                  | One-off: give every kid a buddy and a new-palette colour (`-- --check` read only; ADC; idempotent)                     |
+| `npm run tracker:sync`                                     | TaskTracker: every task's state → `tracker/board` on `mytada` (ADC; `-- --dry` prints only). Run by Deploy after merge |
+| `npm run tracker:grant`                                    | One-off: `-- <email> [--revoke]` sets the `tracker: true` claim that may read the board (ADC)                          |
+| `npm run check`                                            | lint + typecheck + unit tests + rules tests + functions emulator tests                                                 |
+| `npm run typecheck`                                        | `tsc` in every workspace                                                                                               |
+| `npm run lint` / `npm run format` / `npm run format:check` | ESLint / Prettier                                                                                                      |
+| `npm run build`                                            | Build all workspaces (apps → `dist/`, functions → `functions/dist/`)                                                   |
+| `npm run deploy:rules`                                     | Rules tests, then deploy Firestore rules + indexes and Storage rules                                                   |
+| `npm run deploy:functions`                                 | lint/typecheck/test, then deploy functions (add `-- --only functions:<name>` style targets by hand)                    |
+| `npm run deploy:admin` / `deploy:tv`                       | Unit tests + build, then deploy that Hosting site                                                                      |
+| `npm run deploy:all`                                       | `check` + build, then deploy Firestore, functions and both sites                                                       |
+| `npm run tv:apk`                                           | Web build → `cap sync` → Gradle release (JDK 21) → `apps/tv/dist-apk/TaDa-<version>-firetv.apk`                        |
+| `npm run tv:install`                                       | `tv:apk` + `adb connect`/`install -r` to `$FIRETV` (required)                                                          |
 
 Before saying something is done, run `npm run check && npm run build`. Any change to `firestore/firestore.rules` needs a matching test in `firestore/rules.test.ts` (and `storage/storage.rules` in `storage/storage.test.ts`).
 
@@ -95,6 +95,12 @@ docs/design/rebrand/       the approved tada design (2026-11-26): *.dc.html artb
 firebase.json              Firestore rules/indexes, functions (source functions/dist), 2 hosting targets, emulators
 .firebaserc                project mytada + hosting targets admin → mytada-admin, tv → mytada-tv
 docs/SPEC.md               product + architecture spec
+.github/workflows/         ci.yml (checks on PRs and main), deploy.yml (checks → changed targets → tracker:sync, WIF); .github/actions/setup (Node, npm ci, Java + emulator cache)
+scripts/setup-github-deploy.sh  one-time WIF + deploy service account setup (Daniel runs it)
+scripts/protect-main.sh    branch protection on main (Daniel runs it; the bot can't)
+.github/workflows/tests-first.yml  PR check: the first commit's tests fail there and pass at the head (functions/scripts/testsFirst.ts pure, testsFirstRun.ts runner)
+.claude/settings.json      the agent's allow/deny lists; docs/security/AGENT-POLICY.md explains each rule (agentPolicy.test.ts keeps them in sync)
+functions/scripts/deployTargets.ts  changed paths → deploy targets (pure, tested); deployPlan.ts is its CLI for the workflow
 ```
 
 ## Firestore rule: everything is under the family
@@ -215,7 +221,7 @@ The only top-level collections are the shared ones from the spec: `devices/{devi
 ### TaskTracker (TASK-022)
 
 1. Daniel's private board at `/task-tracker` on the admin site: its own Vite entry (`apps/admin/task-tracker/index.html` → `src/tracker/`), its own dark look (Inter bundled, openbot.run style, an original bot icon), no link from the parent app. Hosting rewrites `/task-tracker{,/**}` to its page.
-2. Data: `npm run tracker:sync` (`functions/scripts/trackerSync.ts`) parses `docs/tasks/TASK-*.md` and reports (`trackerParse.ts`, pure, tested on every real file), adds git dates and checked commit hashes, and writes the top-level doc `tracker/board` (`trackerBoardDoc`). Runs after every ship (README, `/next`).
+2. Data: `npm run tracker:sync` (`functions/scripts/trackerSync.ts`) parses `docs/tasks/TASK-*.md` and reports (`trackerParse.ts`, pure, tested on every real file), adds git dates and checked commit hashes, and writes the top-level doc `tracker/board` (`trackerBoardDoc`). The Deploy workflow runs it after every merge to `main` (TASK-030); Claude Code no longer runs it (TASK-031).
 3. Rules: `tracker/*` is read only with the custom claim `tracker: true` (`npm run tracker:grant -- <email>`); no client writes. The page refreshes the token on load and shows "Not available" without the claim. Task data never goes into the bundle.
 
 ### Cartoon playback (TASK-026)
@@ -302,13 +308,18 @@ The only top-level collections are the shared ones from the spec: `devices/{devi
 - Custom tokens (`tvSession`) need the functions' runtime service account to have **Service Account Token Creator** on itself (`iam.serviceAccounts.signBlob`).
 - **Never commit service account keys.**
 
-## Deployment rules
+## Deployment rules (TASK-030: deploys run only in GitHub Actions)
 
-- Develop and test against the emulators; deploy only when Daniel asks.
-- Before any deploy, run tests and the build, and say what will be deployed.
-- Deploy the smallest target that changed (`--only hosting:tv`, `--only functions:syncKidsCalendar`).
-- Never deploy Firestore rules that weren't run through the rules tests.
-- After a deploy, print the live URLs and the deployed function names.
+- **Claude Code never pushes to `main`, never merges and never deploys (TASK-031).** Every task is a branch `task/NNN-…` and a PR labelled `ai-authored`, opened by the bot account `danielduartego-tadabot`; the first commit holds only the tests (the `tests-first` check). Rules and reasons: `docs/security/AGENT-POLICY.md` (`.claude/settings.json`); `main` is protected (`scripts/protect-main.sh`, Daniel's).
+- **Review gates (TASK-032):** risky paths need Daniel as code owner (`.github/CODEOWNERS`, `docs/security/RISK-PATHS.md`); the `deps` check blocks new or upgraded direct dependencies and new high advisories until Daniel's `deps-approved` (`functions/scripts/depsGate.ts`, run with Node's type stripping, never installing the PR's packages; `deps-comment.yml` posts its table); `ai-review.yml` has Claude Sonnet comment on every PR (`[blocker]`/`[should]`/`[nit]`, never approves). A merged task PR is `done` in TaskTracker (`mergedTasks`). Labels: `docs/security/METRICS.md`.
+- **Trust metrics (TASK-033):** `scripts/trust-metrics.ts` (weekly `metrics.yml`, Mondays; WIF) counts PRs with `@tada/shared` `computeTrust` into `tracker/metrics` + `tracker/metrics-YYYY-WW` (`trackerMetricsDoc`); TaskTracker's Trust tab (`#trust`) shows five cards with weekly trends. `--report-only` refreshes `docs/security/METRICS-REPORT.md` in a task PR. `tests-first` passes Dependabot PRs by itself (`skipReason`); `ai-review` runs on opened/ready_for_review and when Daniel adds the `ai-review` label (removed after). Commits of TASK-001–027 link to `tada-archive` (`commitUrl`). CTO edits to `docs/STATUS.md`/`docs/tasks/*` go in each PR as a `docs: CTO notes` commit.
+- **Deploys happen only through GitHub Actions after a merge to `main`.** Never run `npm run deploy:*` or `firebase deploy` from a Mac. The `deploy:*` scripts stay for emergencies Daniel runs himself.
+- `.github/workflows/ci.yml` runs on every PR and push to `main`: Lint, Typecheck, Unit tests, Rules tests (emulators), Functions tests (emulators), Build (one job each, the required checks).
+- `.github/workflows/deploy.yml` on push to `main`: the same checks (calls `ci.yml`), then deploys only the targets whose files changed (`functions/scripts/deployTargets.ts`, the README's path rules; tests, fixtures, dev scripts and the APK shell deploy nothing), then `tracker:sync`. Manual runs (Actions › Deploy › Run workflow) pick `all`, `rules`, `functions`, `admin`, `tv`, `content` (seed:content) or `tracker`, with a dry-run box.
+- Sign-in is Workload Identity Federation: deploy account `github-deploy@`, provider limited to `danielduartego/tada` on `refs/heads/main`. No JSON keys anywhere. `scripts/setup-github-deploy.sh` (Daniel, once; `--dry-run` prints the commands) sets it up and prints the repo variables `GCP_PROJECT`, `WIF_PROVIDER`, `DEPLOY_SA`, plus `ADMIN_ENV`/`TV_ENV` (the apps' `VITE_*` web config, written to `.env.production.local` in the job). Without them the deploy job stops with "Deploy is not set up"; CI still runs.
+- A missing permission in a deploy is fixed by adding the role to `ROLES` in the setup script (with its reason) and Daniel re-running it; never widen to Owner or Editor.
+- Develop and test against the emulators. Never deploy Firestore rules that weren't run through the rules tests (CI runs them before every deploy).
+- After a push, report the Deploy run's result and the live URLs from its summary.
 
 ## Privacy (TASK-028): the repo is public
 
@@ -316,6 +327,6 @@ Reports, commits, PRs, task files, screenshots and fixtures never contain real n
 
 ## Working style
 
-- One spec phase per session. Start in plan mode, and commit when the phase works.
+- One task per session, on its own branch and PR (`/next`). Tests first, in their own commit.
 - Write tests for the logic parts: unlock rule, countdown math, clothing rules, iCal parsing, spatial nav.
 - Black Pearl is reference-only. Never modify it.

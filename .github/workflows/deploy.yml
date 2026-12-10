@@ -1,0 +1,146 @@
+# Deploy (TASK-030): after a push to main (a merge), run CI, then deploy only what changed
+# (functions/scripts/deployTargets.ts, the path rules in docs/tasks/README.md), then sync
+# TaskTracker. Google Cloud sign-in is Workload Identity Federation: no stored keys.
+#
+# Repo variables (Settings › Secrets and variables › Actions › Variables), printed by
+# scripts/setup-github-deploy.sh: GCP_PROJECT, WIF_PROVIDER, DEPLOY_SA, plus ADMIN_ENV and
+# TV_ENV (each app's VITE_FIREBASE_* web config lines; not secret).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to deploy or run
+        type: choice
+        options: [all, rules, functions, admin, tv, content, tracker]
+        default: all
+      dry_run:
+        description: Dry run (print the plan and check the variables, change nothing)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to Firebase
+    needs: checks
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation
+    env:
+      GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+      WIF_PROVIDER: ${{ vars.WIF_PROVIDER }}
+      DEPLOY_SA: ${{ vars.DEPLOY_SA }}
+      DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
+      CHOICE: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tracker:sync reads task dates and commits from git
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      - name: Plan
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            npx tsx functions/scripts/deployPlan.ts --choice "$CHOICE"
+          elif git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            echo "Changed since $BEFORE:"
+            git diff --name-only "$BEFORE" "$GITHUB_SHA" | tee /dev/stderr \
+              | npx tsx functions/scripts/deployPlan.ts
+          else
+            echo "No earlier commit to compare with: deploying everything"
+            npx tsx functions/scripts/deployPlan.ts --choice all
+          fi
+
+      - name: Check repo variables
+        env:
+          TARGETS: ${{ steps.plan.outputs.targets }}
+          HAS_ADMIN_ENV: ${{ vars.ADMIN_ENV != '' }}
+          HAS_TV_ENV: ${{ vars.TV_ENV != '' }}
+        run: |
+          missing=""
+          [ -n "$GCP_PROJECT" ] || missing="$missing GCP_PROJECT"
+          [ -n "$WIF_PROVIDER" ] || missing="$missing WIF_PROVIDER"
+          [ -n "$DEPLOY_SA" ] || missing="$missing DEPLOY_SA"
+          case " $TARGETS " in *" admin "*) [ "$HAS_ADMIN_ENV" = true ] || missing="$missing ADMIN_ENV" ;; esac
+          case " $TARGETS " in *" tv "*) [ "$HAS_TV_ENV" = true ] || missing="$missing TV_ENV" ;; esac
+          if [ -n "$missing" ]; then
+            echo "::error title=Deploy is not set up::Missing repo variables:$missing. Run scripts/setup-github-deploy.sh once and set the variables it prints (docs/reports/TASK-030.md). Nothing was deployed."
+            exit 1
+          fi
+          echo "Variables set. Targets: ${TARGETS:-none}"
+
+      - name: Dry run stops here
+        if: env.DRY_RUN == 'true'
+        env:
+          ONLY: ${{ steps.plan.outputs.only }}
+        run: |
+          echo "Dry run: would deploy '${ONLY:-nothing}' to $GCP_PROJECT, then run ${CHOICE:-tracker}." \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign in to Google Cloud (Workload Identity Federation)
+        if: env.DRY_RUN != 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT }}
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.DEPLOY_SA }}
+
+      - name: Build
+        if: env.DRY_RUN != 'true' && steps.plan.outputs.targets != ''
+        env:
+          ADMIN_ENV: ${{ vars.ADMIN_ENV }}
+          TV_ENV: ${{ vars.TV_ENV }}
+        run: |
+          # Production web config: Vite reads .env.production.local in `vite build`.
+          printf '%s\n' "$ADMIN_ENV" > apps/admin/.env.production.local
+          printf '%s\n' "$TV_ENV" > apps/tv/.env.production.local
+          npm run build
+
+      - name: Deploy
+        if: env.DRY_RUN != 'true' && steps.plan.outputs.targets != ''
+        env:
+          ONLY: ${{ steps.plan.outputs.only }}
+        run: npx firebase deploy --only "$ONLY" --project "$GCP_PROJECT" --non-interactive
+
+      - name: Growing Up content
+        if: env.DRY_RUN != 'true' && inputs.target == 'content'
+        run: npm run seed:content -- --project "$GCP_PROJECT"
+
+      - name: TaskTracker
+        if: env.DRY_RUN != 'true'
+        run: npm run tracker:sync
+
+      - name: Summary
+        if: env.DRY_RUN != 'true'
+        env:
+          TARGETS: ${{ steps.plan.outputs.targets }}
+        run: |
+          {
+            echo "### Deployed: ${TARGETS:-nothing}"
+            case " $TARGETS " in *" admin "*) echo "- Admin: https://${GCP_PROJECT}-admin.web.app" ;; esac
+            case " $TARGETS " in *" tv "*) echo "- TV: https://${GCP_PROJECT}-tv.web.app" ;; esac
+            case " $TARGETS " in *" functions "*) echo "- Functions: \`firebase functions:list --project $GCP_PROJECT\`" ;; esac
+            echo "- TaskTracker synced"
+          } | tee -a "$GITHUB_STEP_SUMMARY"

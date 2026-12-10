@@ -11,23 +11,36 @@ How the team works:
 `docs/tasks/TASK-NNN-short-name.md`, with this header:
 
 ```
-Status: ready | in-progress | done | blocked | postponed
+Status: ready | in-progress | in-review | done | blocked | postponed
 Deploy: auto | none | rules | functions | admin | tv | all
 Spec: sections of docs/SPEC.md to read
 ```
 
-`/next` skips `postponed` tasks; the CTO switches them to `ready` when it's their turn.
+`/next` skips `postponed` tasks; the CTO switches them to `ready` when it's their turn. `in-review` means the PR is open and waiting for Daniel. Merging the PR makes it `done`: the post-merge `tracker:sync` reads the merge from `main`'s history, so nobody edits the file again (TASK-032).
 
 Only the CTO writes tasks. Only Claude Code changes `Status` and writes `docs/reports/TASK-NNN.md`.
 
-## Ship after every task (approved by Daniel)
+## Every task is a pull request (TASK-031)
 
-Every finished task ends with:
+Claude Code never pushes to `main`, never merges and never deploys. The full steps are in `.claude/commands/next.md`; the rules are in `docs/security/AGENT-POLICY.md`.
 
-1. `npm run check && npm run build` passing. If they fail, nothing is pushed or deployed and the task is `blocked`.
-2. Push to GitHub: `git push origin main` (repo: https://github.com/danielduartego/tada).
-3. Publish to Firebase: deploy what the task changed, using the `Deploy` field, or, when it says `auto`, the targets whose files changed (`firestore/` → rules, `functions/` → functions, `apps/admin/` → admin, `apps/tv/` → tv, `packages/shared/` → everything that imports it). `none` means nothing to deploy.
-4. Update TaskTracker: `npm run tracker:sync` (writes every task's state to `tracker/board`, Daniel's private board at https://mytada-admin.web.app/task-tracker). Run it after the report's last commit, so the board shows the final state.
+1. **Branch** `task/NNN-short-name` from an up-to-date `main`.
+2. **Tests first:** the first commit holds only the new or changed tests (`test: TASK-NNN …`). They must fail there for the right reason. The `tests-first` check verifies this on the PR: they fail at the first commit and pass at the head. Docs- or config-only PRs skip it only when Daniel adds the `no-tests` label.
+3. **Implement**, commit `TASK-NNN: <title>`, and get `npm run check && npm run build` passing. If they can't pass, the task is `blocked` and the PR is a draft.
+4. **Report** (`docs/reports/TASK-NNN.md`) and status `in-review`, then push the branch and open the PR (labelled `ai-authored`): summary, test-first evidence, report link, risky paths touched, what will deploy.
+5. **Daniel** reviews, approves and merges. `main` is protected: PRs only, 1 approval, the CI jobs and `tests-first` required. The merge starts the Deploy workflow (TASK-030): CI, then only the targets whose files changed (`firestore/` or `storage/` → rules, `functions/` → functions, `apps/admin/` → admin, `apps/tv/` → tv, `packages/shared/`, `package*.json` → functions, admin and tv, `firebase.json` → all; docs, tests, fixtures and dev scripts → nothing), then `tracker:sync`. The merged task shows as `done` in TaskTracker.
+
+## CTO notes in task PRs (TASK-032)
+
+The CTO edits `docs/STATUS.md` and `docs/tasks/*` directly in the working folder and can't push. Every task PR commits whatever of those is uncommitted, unchanged, as its own commit `docs: CTO notes` (after the tests-first commit, which must hold only tests).
+
+## Review gates (TASK-032)
+
+- **Code owners:** PRs touching a risky path (`docs/security/RISK-PATHS.md`) need Daniel's review as code owner.
+- **Dependency gate** (`deps`): a new or upgraded direct dependency, or a new high or critical advisory, blocks the PR until Daniel adds `deps-approved`. A comment lists every new package with its downloads, license, maintainers and install scripts.
+- **Second-model review** (`ai-review`): Claude (Sonnet) comments once per PR (when it opens or leaves draft) with `[blocker]`, `[should]` and `[nit]` findings, and again when Daniel adds the `ai-review` label. It never approves or blocks.
+- **Dependabot PRs** pass `tests-first` by themselves; CI, `deps` and Daniel's approval still apply.
+- **Labels for measurement:** `docs/security/METRICS.md`. The Trust tab in TaskTracker shows the numbers (TASK-033).
 
 ## Privacy (the repo is public)
 
