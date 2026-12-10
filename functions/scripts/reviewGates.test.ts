@@ -131,6 +131,11 @@ describe('one AI review per PR, more on request (TASK-033)', () => {
     expect(wf()).toContain('github.event.sender.login == github.repository_owner');
   });
 
+  it('fails red when the review posted nothing (TASK-038)', () => {
+    expect(wf()).toContain('functions/scripts/reviewPosted.ts');
+    expect(wf()).toContain('review-missing');
+  });
+
   it('removes the ai-review label after the run', () => {
     expect(wf()).toMatch(/--remove-label ai-review/);
   });
