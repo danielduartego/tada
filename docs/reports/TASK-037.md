@@ -108,6 +108,16 @@ Nothing: README, docs, images and a test.
 - **Playwright from a scratch folder,** using the installed Chrome. That avoids a dev dependency only used to make pictures. The capture scripts aren't in the repo; the "How they were made" notes above describe them.
 - **The demo GIF sits under "What the app does"**, not on the first screen. The hero already shows that screen.
 
+## Checks on this PR (#24)
+
+- **Green:** CI (all six jobs), tests-first, `deps` and CodeQL.
+- **The AI review ran but posted nothing.**
+  - It finished successfully: 9 turns, about $0.23, no permission denied.
+  - It left no comment and no inline note. The only comment on #24 is the dependency gate's.
+  - Its prompt says to post even when there are no findings, so this is a miss on the reviewer's side.
+  - Daniel can add the `ai-review` label to run it again.
+
 ## Questions for the CTO
 
 1. The catch rule counts a `deps` failure as "caught" when it passes on a later commit, even if what made it pass was Daniel's `deps-approved` label (#22). Should the rule also treat a pass that follows the label being added as `approved`? It would read the label's time from the issue events, as the gate already does.
+2. The second-model review on #24 succeeded without posting anything. Should the workflow fail when the run ends with no comment, so a silent review shows as red instead of green?
