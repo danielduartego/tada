@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { TASK_STATUSES } from '@tada/shared';
-import { parseReport, parseTask, plain } from './trackerParse';
+import { mergedTasks, parseReport, parseTask, plain, syncedStatus } from './trackerParse';
 
 const DOCS = fileURLToPath(new URL('../../docs', import.meta.url));
 const taskFiles = readdirSync(`${DOCS}/tasks`).filter((f) => /^TASK-\d+.*\.md$/.test(f));
@@ -101,5 +101,44 @@ describe('report', () => {
 
   it('plain text', () => {
     expect(plain('**Bold** `code` [link](http://x) _i_')).toBe('Bold code link i');
+  });
+});
+
+describe('a merged PR makes its task done (TASK-032)', () => {
+  const log = [
+    {
+      subject: 'Merge pull request #17 from danielduartego/task/031-agent-lockdown',
+      date: '2026-12-10T03:48:49Z',
+    },
+    { subject: 'TASK-033: Metrics in TaskTracker (#21)', date: '2026-12-12T10:00:00Z' },
+    {
+      subject: 'Merge pull request #2 from danielduartego/dependabot/npm_and_yarn/x',
+      date: '2026-12-11T00:00:00Z',
+    },
+    { subject: 'TASK-030: push results', date: '2026-12-09T20:00:00Z' },
+    {
+      subject: 'Merge pull request #30 from someone-else/task/040-fork',
+      date: '2026-12-13T00:00:00Z',
+    },
+  ];
+
+  it('finds task merges (merge commits and squash merges) from this repo', () => {
+    expect(mergedTasks(log, 'danielduartego')).toEqual(
+      new Map([
+        [31, '2026-12-10T03:48:49Z'],
+        [33, '2026-12-12T10:00:00Z'],
+      ]),
+    );
+  });
+
+  it('an in-review task whose PR merged is done, at the merge time', () => {
+    const merged = mergedTasks(log, 'danielduartego');
+    expect(syncedStatus('in-review', 31, merged)).toEqual({
+      status: 'done',
+      doneAt: '2026-12-10T03:48:49Z',
+    });
+    expect(syncedStatus('in-review', 32, merged)).toEqual({ status: 'in-review', doneAt: null });
+    // Other statuses are what the file says.
+    expect(syncedStatus('blocked', 31, merged)).toEqual({ status: 'blocked', doneAt: null });
   });
 });
