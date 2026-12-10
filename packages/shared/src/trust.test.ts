@@ -412,6 +412,32 @@ describe('approved, not caught; silent reviews (TASK-038)', () => {
     expect(computeTrust([fixed, botLabel], { owner: OWNER, now: NOW }).total.caught.deps).toBe(2);
   });
 
+  it('a commit pushed after the label that makes it pass is still a catch (AI review on #25)', () => {
+    // Fail on commit 0, Daniel labels at 10:30, then commit 1 (11:00) removes the package.
+    const m = computeTrust(
+      [
+        pr({
+          number: 95,
+          commits,
+          checks: [run('deps', 'failure', 0, '10:10'), run('deps', 'success', 1, '11:10')],
+          labelEvents: [label('deps-approved', '10:30')],
+        }),
+      ],
+      { owner: OWNER, now: NOW },
+    );
+    expect(m.total.caught.deps).toBe(1);
+  });
+
+  it('a label with no known actor approves nothing', () => {
+    const p = pr({
+      number: 96,
+      commits,
+      checks: [run('deps', 'failure', 0, '10:10'), run('deps', 'success', 1, '11:40')],
+      labelEvents: [label('deps-approved', '11:30', '')],
+    });
+    expect(computeTrust([p], { owner: '', now: NOW }).total.caught.deps).toBe(1);
+  });
+
   it('an AI review that posted nothing counts as review-missing, not flaky or caught', () => {
     const m = computeTrust(
       [
