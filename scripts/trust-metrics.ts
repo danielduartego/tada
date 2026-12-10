@@ -1,6 +1,6 @@
 /**
  * Trust metrics (TASK-033): reads every PR of the repo from the GitHub API (labels, commits,
- * reviews, check runs), counts them with @tada/shared `computeTrust`, and writes
+ * reviews, every check run including re-runs), counts them with @tada/shared `computeTrust`, and writes
  * tracker/metrics plus this week's snapshot tracker/metrics-YYYY-WW for TaskTracker's Trust tab.
  *
  *   GH_TOKEN=… npx tsx scripts/trust-metrics.ts                  # write Firestore (the weekly Action, ADC)
@@ -79,7 +79,20 @@ interface Review {
   submitted_at: string | null;
 }
 interface CheckRuns {
-  check_runs: { name: string; conclusion: string | null }[];
+  total_count: number;
+  check_runs: { name: string; conclusion: string | null; completed_at: string | null }[];
+}
+
+/** Every check run on a commit, re-runs included, across pages (AI review on #21). */
+async function checkRuns(sha: string): Promise<CheckRuns['check_runs']> {
+  const runs: CheckRuns['check_runs'] = [];
+  for (let page = 1; ; page++) {
+    const r = await api<CheckRuns>(
+      `repos/${REPO}/commits/${sha}/check-runs?filter=all&per_page=100&page=${page}`,
+    );
+    runs.push(...r.check_runs);
+    if (r.check_runs.length < 100 || runs.length >= r.total_count) return runs;
+  }
 }
 
 async function facts(p: Pull): Promise<PrFacts> {
@@ -90,9 +103,7 @@ async function facts(p: Pull): Promise<PrFacts> {
   const checks = (
     await Promise.all(
       commits.map((c, i) =>
-        api<CheckRuns>(`repos/${REPO}/commits/${c.sha}/check-runs?per_page=100`).then((r) =>
-          r.check_runs.map((run) => ({ ...run, commit: i })),
-        ),
+        checkRuns(c.sha).then((runs) => runs.map((run) => ({ ...run, commit: i }))),
       ),
     )
   ).flat();
@@ -112,7 +123,12 @@ async function facts(p: Pull): Promise<PrFacts> {
     reviews: reviews
       .filter((r) => r.submitted_at)
       .map((r) => ({ user: r.user?.login ?? '', state: r.state, submittedAt: r.submitted_at! })),
-    checks: checks.map((c) => ({ name: c.name, conclusion: c.conclusion, commit: c.commit })),
+    checks: checks.map((c) => ({
+      name: c.name,
+      conclusion: c.conclusion,
+      commit: c.commit,
+      at: c.completed_at,
+    })),
   };
 }
 

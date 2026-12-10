@@ -16,8 +16,11 @@ export interface PrFacts {
   /** Commit authors' GitHub logins (null when the email isn't linked) and commit dates. */
   commits: { author: string | null; date: string }[];
   reviews: { user: string; state: string; submittedAt: string }[];
-  /** Every check run on every commit of the PR; `commit` is the commit's index (0 = first). */
-  checks: { name: string; conclusion: string | null; commit?: number }[];
+  /**
+   * Every check run on every commit of the PR, re-runs included: `commit` is the commit's index
+   * (0 = first), `at` when the run finished (ISO).
+   */
+  checks: { name: string; conclusion: string | null; commit?: number; at?: string | null }[];
 }
 
 export interface Caught {
@@ -41,6 +44,8 @@ export interface MetricValues {
   refusedPackages: number;
   /** 5. Hours from open to merge, merged AI PRs. */
   mergeHours: { median: number | null; p90: number | null };
+  /** Failed checks on AI PRs that passed on a plain re-run of the same commit (TASK-034). */
+  flakyRuns: number;
 }
 
 export interface TrustMetrics {
@@ -95,17 +100,49 @@ export function median(values: readonly number[]): number | null {
 const failed = (pr: PrFacts, match: (name: string) => boolean) =>
   pr.checks.some((c) => c.conclusion === 'failure' && match(c.name));
 
+/** Checks that pass again on the same commit after Daniel's label, not after a re-run. */
+const LABEL_GATED = new Set(['deps', 'tests-first']);
+
+type Check = PrFacts['checks'][number];
+const order = (c: Check) => [c.commit ?? 0, c.at ?? ''] as const;
+const after = (a: Check, b: Check) => {
+  const [ac, at] = order(a);
+  const [bc, bt] = order(b);
+  return ac > bc || (ac === bc && at > bt);
+};
+
 /**
- * Test failures that count as catches: not on the PR's first commit, which holds only the new
- * tests and fails by design (tests first, TASK-031).
+ * What a failed run turned out to be (TASK-034), from the first pass of the same check after it:
+ * - `catch`: it passed on a later commit, so code changed before it passed;
+ * - `flaky`: it passed again on the same commit (a plain re-run);
+ * - `approved`: deps or tests-first passed on the same commit (Daniel's label);
+ * - `open`: it never passed.
  */
-const testsFailed = (pr: PrFacts) =>
+export function judgeFailure(pr: PrFacts, fail: Check): 'catch' | 'flaky' | 'approved' | 'open' {
+  const next = pr.checks
+    .filter((c) => c.name === fail.name && c.conclusion === 'success' && after(c, fail))
+    .sort((a, b) => (after(a, b) ? 1 : after(b, a) ? -1 : 0))[0];
+  if (!next) return 'open';
+  if ((next.commit ?? 0) > (fail.commit ?? 0)) return 'catch';
+  return LABEL_GATED.has(fail.name) ? 'approved' : 'flaky';
+}
+
+/**
+ * A layer caught something when one of its failed checks was fixed by a later commit. Test
+ * failures on the PR's first commit don't count: it holds only the new tests and fails by
+ * design (tests first, TASK-031).
+ */
+const caughtBy = (pr: PrFacts, match: (name: string) => boolean, skipFirst = false) =>
   pr.checks.some(
     (c) =>
       c.conclusion === 'failure' &&
-      TEST_CHECKS.has(c.name) &&
-      !(c.commit === 0 && pr.commits.length > 1),
+      match(c.name) &&
+      !(skipFirst && c.commit === 0 && pr.commits.length > 1) &&
+      judgeFailure(pr, c) === 'catch',
   );
+
+const flakyRuns = (pr: PrFacts) =>
+  pr.checks.filter((c) => c.conclusion === 'failure' && judgeFailure(pr, c) === 'flaky').length;
 
 function values(prs: readonly PrFacts[], owner: string): MetricValues {
   const ai = prs.filter((p) => p.labels.includes('ai-authored'));
@@ -127,9 +164,9 @@ function values(prs: readonly PrFacts[], owner: string): MetricValues {
   return {
     aiMerged: merged.length,
     caught: {
-      scanner: count((p) => has(p, 'caught:scanner') || failed(p, SCANNER_CHECKS)),
-      tests: count((p) => has(p, 'caught:tests') || testsFailed(p)),
-      deps: count((p) => has(p, 'caught:deps') || failed(p, (n) => n === 'deps')),
+      scanner: count((p) => has(p, 'caught:scanner') || caughtBy(p, SCANNER_CHECKS)),
+      tests: count((p) => has(p, 'caught:tests') || caughtBy(p, (n) => TEST_CHECKS.has(n), true)),
+      deps: count((p) => has(p, 'caught:deps') || caughtBy(p, (n) => n === 'deps')),
       aiReview: count((p) => has(p, 'caught:ai-review')),
       human: count(
         (p) =>
@@ -142,6 +179,7 @@ function values(prs: readonly PrFacts[], owner: string): MetricValues {
     blockedPackages: blocked.length,
     refusedPackages: blocked.filter((p) => !p.mergedAt).length,
     mergeHours: { median: median(hours), p90: percentile(hours, 90) },
+    flakyRuns: ai.reduce((n, p) => n + flakyRuns(p), 0),
   };
 }
 
@@ -179,7 +217,7 @@ export function computeTrust(
 const caughtSum = (c: Caught) => c.scanner + c.tests + c.deps + c.aiReview + c.human;
 const hoursText = (h: number | null) => (h === null ? '–' : `${h} h`);
 
-/** The five cards of the Trust tab: a value, a line of detail and one number per week. */
+/** The six cards of the Trust tab (flaky runs since TASK-034): a value, a line of detail and one number per week. */
 export function trustCards(
   m: TrustMetrics,
 ): { label: string; value: string; detail: string; trend: number[] }[] {
@@ -214,6 +252,12 @@ export function trustCards(
       value: hoursText(t.mergeHours.median),
       detail: `median · 90th percentile ${hoursText(t.mergeHours.p90)}`,
       trend: m.weeks.map((w) => w.mergeHours.median ?? 0),
+    },
+    {
+      label: 'Flaky runs',
+      value: String(t.flakyRuns ?? 0),
+      detail: 'failed checks that passed on a re-run with no new commit (not catches)',
+      trend: m.weeks.map((w) => w.flakyRuns ?? 0),
     },
   ];
 }
@@ -252,6 +296,7 @@ export function trustReport(m: TrustMetrics): string {
     row('Blocked packages (refused)', (v) => `${v.blockedPackages} (${v.refusedPackages})`),
     row('Open to merge, median', (v) => hoursText(v.mergeHours.median)),
     row('Open to merge, 90th percentile', (v) => hoursText(v.mergeHours.p90)),
+    row('Flaky runs', (v) => v.flakyRuns ?? 0),
     '',
   ].join('\n');
 }
