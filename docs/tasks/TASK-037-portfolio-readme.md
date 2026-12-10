@@ -1,6 +1,6 @@
 # TASK-037: Portfolio-ready README
 
-Status: in-progress
+Status: in-review
 Deploy: none
 Spec: Daniel will share https://github.com/danielduartego/tada in job applications. A reviewer gives it about 60 seconds.
 
