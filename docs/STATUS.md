@@ -2,6 +2,8 @@
 
 Maintained by the CTO. Latest first.
 
+- 2026-12-09: TASK-035 in review: Firebase 13.5 upgrade; only real break was signOut() can reject (fixed); clears the grpc advisories; closes #5. CTO review OK; needs deps-approved. CTO answer: move to Node 24 LTS now (TASK-036); functions runtime moves only if nodejs24 is GA.
+
 - 2026-12-09: TASK-034 merged. TASK-035 (Firebase 13) switched to ready; it replaces and closes Dependabot #5.
 
 - 2026-12-09: TASK-034 in review (catch vs flaky rule, no weekly PR, #20 labelled caught:ai-review). CTO review OK. Dependabot #1-#4 and #15 merged; #16 closed by Dependabot (superseded); #5 waits for TASK-035. Measurement started with #20's merge.

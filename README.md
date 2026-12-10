@@ -12,7 +12,7 @@ A family TV dashboard. On the living-room TV (Fire TV), kids work through their 
 
 ## Run it
 
-Needs Node 22 (`.nvmrc`), Java 21 for the emulators, and the Firebase CLI (`npm i -g firebase-tools`).
+Needs Node 24 LTS, 24.12 or newer (`.nvmrc`), Java 21 for the emulators, and the Firebase CLI (`npm i -g firebase-tools`).
 
 ```sh
 npm install
