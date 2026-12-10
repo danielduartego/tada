@@ -104,7 +104,7 @@ One fix along the way: my first median used nearest rank, which gave 4 h where t
 The second-model review (Sonnet) found 0 `[blocker]`, 2 `[should]` and 2 `[nit]`. I fixed all four:
 
 1. **[should] Test failures on the tests-only first commit counted as catches.**
-   - That commit fails by design, so the rule over-counted. It's a real bug, so I wrote the test first: 44d6d30, which failed with "expected 2 to be 1".
+   - That commit fails by design, so the rule over-counted. It's a real bug, so I wrote the test first: 331f0e1, which failed with "expected 2 to be 1".
    - Fix: check runs now carry their commit's index, and test failures on the first commit don't count.
 2. **[should] Too many API calls.** The job now fetches commits, reviews and check runs only for settled PRs (open ones never count).
 3. **[nit] Labels are only as trustworthy as who can add them.** METRICS.md now says so.
