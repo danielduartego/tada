@@ -1,0 +1,70 @@
+# tests-first (TASK-031): a PR's first commit holds only its new or changed tests. Those tests
+# must fail at that commit (they test something that isn't built yet) and pass at the PR head.
+# A PR that Daniel labels `no-tests` (docs or config only) passes without running them.
+name: tests-first
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  issues: read # who added the no-tests label
+  pull-requests: read
+
+concurrency:
+  group: tests-first-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tests-first:
+    name: tests-first
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          emulators: 'true'
+
+      - name: no-tests label (only when Daniel added it)
+        id: label
+        if: contains(github.event.pull_request.labels.*.name, 'no-tests')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$PR/events" > "$RUNNER_TEMP/events.json"
+          npx tsx functions/scripts/testsFirstRun.ts label "$RUNNER_TEMP/events.json" "$OWNER"
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+
+      - name: Find the first commit and its tests
+        if: steps.label.outputs.skip != 'true'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mb=$(git merge-base "$BASE" "$HEAD")
+          first=$(git rev-list --reverse --first-parent --no-merges "$mb..$HEAD" | head -1)
+          echo "First commit: $(git log -1 --format='%h %s' "$first")"
+          echo "FIRST=$first" >> "$GITHUB_ENV"
+          git diff --name-only --diff-filter=AMR "$mb" "$first" > "$RUNNER_TEMP/first.txt"
+          cat "$RUNNER_TEMP/first.txt"
+          npx tsx functions/scripts/testsFirstRun.ts first-commit "$RUNNER_TEMP/first.txt"
+          grep -E '\.test\.tsx?$' "$RUNNER_TEMP/first.txt" > "$RUNNER_TEMP/tests.txt"
+
+      - name: The tests fail at the first commit
+        if: steps.label.outputs.skip != 'true'
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/first" "$FIRST"
+          (cd "$RUNNER_TEMP/first" && npm ci --no-audit --no-fund)
+          npx tsx functions/scripts/testsFirstRun.ts run fail "$RUNNER_TEMP/first" "$RUNNER_TEMP/tests.txt"
+
+      - name: The tests pass at the PR head
+        if: steps.label.outputs.skip != 'true'
+        run: npx tsx functions/scripts/testsFirstRun.ts run pass "$GITHUB_WORKSPACE" "$RUNNER_TEMP/tests.txt"
