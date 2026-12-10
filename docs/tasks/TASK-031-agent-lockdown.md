@@ -1,6 +1,6 @@
 # TASK-031: Lock down the agent and switch to pull requests
 
-Status: ready
+Status: in-progress
 Deploy: none
 Spec: Daniel's plan steps 2–4. After this task Claude Code never pushes to `main` and never deploys.
 

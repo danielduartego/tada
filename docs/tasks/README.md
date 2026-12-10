@@ -11,23 +11,24 @@ How the team works:
 `docs/tasks/TASK-NNN-short-name.md`, with this header:
 
 ```
-Status: ready | in-progress | done | blocked | postponed
+Status: ready | in-progress | in-review | done | blocked | postponed
 Deploy: auto | none | rules | functions | admin | tv | all
 Spec: sections of docs/SPEC.md to read
 ```
 
-`/next` skips `postponed` tasks; the CTO switches them to `ready` when it's their turn.
+`/next` skips `postponed` tasks; the CTO switches them to `ready` when it's their turn. `in-review` means the PR is open and waiting for Daniel; Daniel's merge makes it `done` (TASK-031).
 
 Only the CTO writes tasks. Only Claude Code changes `Status` and writes `docs/reports/TASK-NNN.md`.
 
-## Ship after every task (approved by Daniel; deploys moved to GitHub Actions in TASK-030)
+## Every task is a pull request (TASK-031)
 
-Every finished task ends with:
+Claude Code never pushes to `main`, never merges and never deploys. The full steps are in `.claude/commands/next.md`; the rules are in `docs/security/AGENT-POLICY.md`.
 
-1. `npm run check && npm run build` passing. If they fail, nothing is pushed and the task is `blocked`.
-2. Push to GitHub: `git push origin main` (repo: https://github.com/danielduartego/tada).
-3. Publish to Firebase: **only through GitHub Actions.** The push starts the Deploy workflow (`.github/workflows/deploy.yml`): CI again, then the targets whose files changed (`firestore/` or `storage/` → rules, `functions/` → functions, `apps/admin/` → admin, `apps/tv/` → tv, `packages/shared/`, `package*.json` → functions, admin and tv, `firebase.json` → all; docs, tests, fixtures and dev scripts → nothing), then `tracker:sync`. Never run `npm run deploy:*` locally. Watch the run (`gh run watch`), and put its result and the live URLs in the report; a failed deploy makes the task `blocked`. The `Deploy` field says what the task expects to go out; `none` means the run should deploy nothing.
-4. Update TaskTracker: the Deploy workflow runs `npm run tracker:sync` after every push to `main`. Until the deploy variables are set (TASK-030), run it by hand after the report's last commit.
+1. **Branch** `task/NNN-short-name` from an up-to-date `main`.
+2. **Tests first:** the first commit holds only the new or changed tests (`test: TASK-NNN …`). They must fail there for the right reason. The `tests-first` check verifies this on the PR: they fail at the first commit and pass at the head. Docs- or config-only PRs skip it only when Daniel adds the `no-tests` label.
+3. **Implement**, commit `TASK-NNN: <title>`, and get `npm run check && npm run build` passing. If they can't pass, the task is `blocked` and the PR is a draft.
+4. **Report** (`docs/reports/TASK-NNN.md`) and status `in-review`, then push the branch and open the PR (labelled `ai-authored`): summary, test-first evidence, report link, risky paths touched, what will deploy.
+5. **Daniel** reviews, approves and merges. `main` is protected: PRs only, 1 approval, the CI jobs and `tests-first` required. The merge starts the Deploy workflow (TASK-030): CI, then only the targets whose files changed (`firestore/` or `storage/` → rules, `functions/` → functions, `apps/admin/` → admin, `apps/tv/` → tv, `packages/shared/`, `package*.json` → functions, admin and tv, `firebase.json` → all; docs, tests, fixtures and dev scripts → nothing), then `tracker:sync`. After the merge, the CTO or Daniel sets the task to `done` in the next task's PR.
 
 ## Privacy (the repo is public)
 

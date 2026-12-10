@@ -19,6 +19,7 @@
   --accent: #d0afed;
   --ready: #38a8ff;
   --progress: #a46cf5;
+  --review: #f5b14c;
   --blocked: #ec4899;
   --done: #34c77b;
   --postponed: #6e6e73;
@@ -273,6 +274,9 @@ a {
 }
 .tt-dot.s-in-progress {
   background: var(--progress);
+}
+.tt-dot.s-in-review {
+  background: var(--review);
 }
 .tt-dot.s-blocked {
   background: var(--blocked);

@@ -26,6 +26,7 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   postponed: 'Postponed',
   ready: 'Ready',
   'in-progress': 'In progress',
+  'in-review': 'In review',
   blocked: 'Blocked',
   done: 'Done',
 };
