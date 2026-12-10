@@ -121,18 +121,27 @@ The gates only judge a Dependabot PR once they're on `main`, so **this waits for
 
 1. Re-run `bash scripts/setup-github-deploy.sh`. It adds Service Account User on the App Engine default account; everything else is unchanged.
 2. Run `bash scripts/protect-main.sh` (`--dry-run` to preview). It adds code owner review and the `deps` check.
-3. Review this PR. It touches `.github/`, `.claude/`, `scripts/` and `functions/scripts/`, so it is code-owner review too. Approve and merge.
-4. The merge deploys **nothing**: only CI, docs, dev scripts and tests changed. The Deploy run still syncs TaskTracker, and TASK-031 should then show as done.
-5. After the merge: `@dependabot rebase` on the Dependabot PRs (above).
+3. Set `CLAUDE_CODE_OAUTH_TOKEN` again as a single line, and re-run `ai-review` on #18.
+4. Review this PR. It touches `.github/`, `.claude/`, `scripts/` and `functions/scripts/`, so it is code-owner review too. Approve and merge.
+5. The merge deploys **nothing**: only CI, docs, dev scripts and tests changed. The Deploy run still syncs TaskTracker, and TASK-031 should then show as done.
+6. Close the demo #19. After the merge: `@dependabot rebase` on the Dependabot PRs (above).
 
-## Done-when evidence
+## Done-when evidence (this PR is #18)
 
-- **The AI review on this PR:** see the PR (the `ai-review` run).
-- **The dummy-package demo:** a draft PR, #18, branched from this one. It adds `left-pad` to `packages/shared/package.json` and a comment line to `firestore/firestore.rules`.
-  - `deps` should fail on it until `deps-approved` is added.
-  - Once step 2 is done, its "Code owners" review is required.
-  - Close it after looking; never merge it.
-  - Its other checks fail too (lockfile out of date, no tests), as expected.
+- **The dependency gate blocks a dummy package:** the draft demo PR **#19**, branched from #18, adds `left-pad` to `packages/shared/package.json`.
+  - `deps` **failed**: "New or upgraded direct dependency: left-pad (new) → ^1.3.0 in packages/shared. Gate: blocked until deps-approved."
+  - On #18 itself, `deps` **passed** (0 direct changes).
+  - #19's other checks fail too, as expected: no lockfile update, no tests. Close it without merging after looking.
+- **Code owner review on `firestore/`:** #19 also touches `firestore/firestore.rules`. Once `protect-main.sh` has run (step 2), GitHub requires the code owner's review there. The bot can't read the protection settings (its own deny rule), so this needs Daniel's look.
+- **AI review on this PR: not yet.** The workflow ran and reached Claude Code (model `claude-sonnet-5-5`). It failed in under a second with: "Invalid Authorization header value from CLAUDE_CODE_OAUTH_TOKEN: it contains a line break at character 101 (110 characters on 2 lines)".
+  - The secret was saved with a line break inside it. Daniel sets it again with no line break: `gh secret set CLAUDE_CODE_OAUTH_TOKEN` and paste the token as a single line.
+  - Then re-run the `ai-review` job on #18 (Actions › ai-review › Re-run).
+  - The workflow now prints only the final error line when it fails, never the transcript.
+- **Every other check on #18 is green:**
+  - Lint, Typecheck, Unit tests, Rules tests, Functions tests and Build;
+  - tests-first: the tests fail at 16f60ae and pass at the head;
+  - deps;
+  - CodeQL. Its first run flagged `name.replace('/', '%2f')` in `depsGate.ts` (`js/incomplete-sanitization`), which replaced only the first slash. Fixed with `replaceAll` in 4bc045e.
 
 ## Decisions
 
