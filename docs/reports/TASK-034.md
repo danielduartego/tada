@@ -67,7 +67,7 @@ The tests commit also changed the existing catches test and the first-commit tes
 
 | Suite | Tests | New |
 | --- | --- | --- |
-| Unit | 676 | 4:<br>- flaky re-run;<br>- never passed and label passes;<br>- check runs with `filter=all`;<br>- no weekly PR.<br>3 changed: catches, first commit, cards and report |
+| Unit | 677 | 5:<br>- flaky re-run;<br>- never passed and label passes;<br>- check runs with `filter=all`;<br>- no weekly PR;<br>- several passes and a missing finish time (after the review).<br>3 changed: catches, first commit, cards and report |
 | Firestore rules | 63 | none |
 | Storage rules | 11 | none |
 | Functions (on the emulators) | 53 | none |
@@ -77,6 +77,18 @@ The tests commit also changed the existing catches test and the first-commit tes
 ## Deploys after merge
 
 `packages/shared/` changed, so **functions, admin and tv**. Only the admin's Trust tab changes visibly.
+
+## AI review on this PR (#21)
+
+The review found 0 `[blocker]`, 1 `[should]` and 2 `[nit]`.
+
+1. **[should] Check runs weren't paginated.** With re-runs included, a commit with more than 100 runs would lose the later ones and turn a catch or a flaky run into `open`.
+   - Fixed: `checkRuns()` in `scripts/trust-metrics.ts` reads every page until `total_count`.
+2. **[nit] The two workflow tests only match text.** Left as is: the review itself calls this acceptable, because `judgeFailure`'s tests carry the real coverage.
+3. **[nit] No test for a run without a finish time, or for several passes after one failure.**
+   - Added one test with both.
+   - It passed right away: the code already handled both cases. It adds coverage, not a fix.
+4. **The review couldn't confirm #20's label.** It's there: `ai-authored,caught:ai-review`.
 
 ## Also this session
 

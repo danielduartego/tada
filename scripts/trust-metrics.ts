@@ -79,7 +79,20 @@ interface Review {
   submitted_at: string | null;
 }
 interface CheckRuns {
+  total_count: number;
   check_runs: { name: string; conclusion: string | null; completed_at: string | null }[];
+}
+
+/** Every check run on a commit, re-runs included, across pages (AI review on #21). */
+async function checkRuns(sha: string): Promise<CheckRuns['check_runs']> {
+  const runs: CheckRuns['check_runs'] = [];
+  for (let page = 1; ; page++) {
+    const r = await api<CheckRuns>(
+      `repos/${REPO}/commits/${sha}/check-runs?filter=all&per_page=100&page=${page}`,
+    );
+    runs.push(...r.check_runs);
+    if (r.check_runs.length < 100 || runs.length >= r.total_count) return runs;
+  }
 }
 
 async function facts(p: Pull): Promise<PrFacts> {
@@ -90,9 +103,7 @@ async function facts(p: Pull): Promise<PrFacts> {
   const checks = (
     await Promise.all(
       commits.map((c, i) =>
-        api<CheckRuns>(`repos/${REPO}/commits/${c.sha}/check-runs?filter=all&per_page=100`).then(
-          (r) => r.check_runs.map((run) => ({ ...run, commit: i })),
-        ),
+        checkRuns(c.sha).then((runs) => runs.map((run) => ({ ...run, commit: i }))),
       ),
     )
   ).flat();

@@ -129,6 +129,29 @@ describe('the counting rules', () => {
     expect(m.total.flakyRuns).toBe(2);
   });
 
+  it('several passes after one failure: the first one decides; a missing finish time sorts first', () => {
+    const m = computeTrust(
+      [
+        pr({
+          number: 19,
+          commits: three,
+          checks: [
+            run('Unit tests', 'failure', 1, '11:10'),
+            run('Unit tests', 'success', 2, '12:10'),
+            run('Unit tests', 'success', 1, '11:50'), // a re-run passed first: flaky
+            // No finish time: it sorts first on its commit, so the later commit's pass decides.
+            { name: 'CodeQL', conclusion: 'failure', commit: 1, at: null },
+            run('CodeQL', 'success', 2, '12:10'),
+          ],
+        }),
+      ],
+      { owner: OWNER, now: NOW },
+    );
+    expect(m.total.caught.tests).toBe(0);
+    expect(m.total.caught.scanner).toBe(1);
+    expect(m.total.flakyRuns).toBe(1);
+  });
+
   it("a failure that never passes isn't a catch; deps or tests-first passing on the same commit is Daniel's label, not flaky", () => {
     const m = computeTrust(
       [
