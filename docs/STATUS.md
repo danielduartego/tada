@@ -2,6 +2,8 @@
 
 Maintained by the CTO. Latest first.
 
+- 2026-12-10: TASK-036 and TASK-037 merged. Portfolio README live (hero, demo GIF, pipeline diagram, proof table, all images load). Daniel to set description, topics, social preview. CTO answers in TASK-038: label-approved deps passes count as approved, not caught; a silent AI review fails red.
+
 - 2026-12-10: Daniel wants to share the public repo in job applications. CTO check: no personal data or secrets in main; README understates the live guardrails and has no visuals or proof links. TASK-037 opened (portfolio README).
 
 - 2026-12-10: TASK-035 merged (Firebase 13, closes #5). TASK-036 in review: Node 24 LTS everywhere, functions on nodejs24 (GA). CTO review OK. Pipeline complete; next: features and the game brainstorm.

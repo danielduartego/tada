@@ -35,6 +35,8 @@ Rules:
   - dependency gate: `caught:deps`, or a `deps` failure fixed by a later commit;
   - AI review: `caught:ai-review` (labels only: the review's comments can't be judged automatically);
   - human: `caught:human`, or Daniel requesting changes in a review.
+- **Approved, not caught (TASK-038):** a `deps` (or `tests-first`) failure whose next pass comes after the owner added `deps-approved` (or `no-tests`) is approved, even if a commit came in between. A real catch is a later commit making it pass before any label.
+- **AI review posted nothing (TASK-038):** the `ai-review` job ends red with the `review-missing` annotation when the reviewer posted no comment; those runs are counted apart, never as catches or flaky.
 - **Flaky runs** (shown on the Trust tab, never catches): failed checks on AI PRs that passed on a plain re-run of the same commit. `deps` or `tests-first` passing on the same commit is Daniel's `deps-approved` or `no-tests` label, so it is neither a catch nor flaky. A failure that never passed isn't counted.
 - **Needed human changes:** merged AI PRs with `human-changes`, or a commit by Daniel after the first review, as a share of merged AI PRs.
 - **Blocked packages:** PRs of any author (Dependabot's too) with a failed `deps` check; "refused" are those closed without merging.

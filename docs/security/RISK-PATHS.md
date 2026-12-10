@@ -34,6 +34,7 @@ A PR that touches any of these paths needs Daniel's review as **code owner** (`.
 | `/functions/scripts/testsFirst.ts` | the `tests-first` check's rules |
 | `/functions/scripts/testsFirstRun.ts` | the `tests-first` check's runner |
 | `/functions/scripts/depsGate.ts` | the dependency gate's rules |
+| `/functions/scripts/reviewPosted.ts` | decides whether the AI review posted anything (else the check is red) |
 | `/functions/scripts/agentPolicy.test.ts` | keeps the agent's deny list in place |
 | `/functions/scripts/reviewGates.test.ts` | keeps these gates in place |
 | `/docs/security/` | the policies themselves (this file, the agent policy, metrics) |

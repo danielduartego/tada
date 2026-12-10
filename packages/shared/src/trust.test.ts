@@ -349,3 +349,120 @@ describe('the Trust tab and the report', () => {
     expect(md).not.toContain('tada-bot');
   });
 });
+
+describe('approved, not caught; silent reviews (TASK-038)', () => {
+  const commits = [
+    { author: 'tada-bot', date: '2026-12-08T10:00:00Z' },
+    { author: 'tada-bot', date: '2026-12-08T11:00:00Z' },
+  ];
+  const run = (
+    name: string,
+    conclusion: string,
+    commit: number,
+    at: string,
+    annotations?: string[],
+  ) => ({
+    name,
+    conclusion,
+    commit,
+    at: `2026-12-08T${at}:00Z`,
+    ...(annotations ? { annotations } : {}),
+  });
+  const label = (name: string, at: string, actor = OWNER) => ({
+    name,
+    at: `2026-12-08T${at}:00Z`,
+    actor,
+  });
+
+  it("a deps failure that passes after the owner's deps-approved is approved, not a catch", () => {
+    // #22: deps failed, a later commit failed too, then the label made it pass.
+    const m = computeTrust(
+      [
+        pr({
+          number: 90,
+          commits,
+          checks: [
+            run('deps', 'failure', 0, '10:10'),
+            run('deps', 'failure', 1, '11:10'),
+            run('deps', 'success', 1, '11:40'),
+          ],
+          labelEvents: [label('deps-approved', '11:30')],
+        }),
+      ],
+      { owner: OWNER, now: NOW },
+    );
+    expect(m.total.caught.deps).toBe(0);
+    expect(m.total.flakyRuns).toBe(0);
+    expect(m.total.blockedPackages).toBe(1);
+  });
+
+  it('still a catch when a later commit fixed it before any label; a bot label approves nothing', () => {
+    const fixed = pr({
+      number: 91,
+      commits,
+      checks: [run('deps', 'failure', 0, '10:10'), run('deps', 'success', 1, '11:10')],
+      labelEvents: [label('deps-approved', '12:00')], // after the pass
+    });
+    const botLabel = pr({
+      number: 92,
+      commits,
+      checks: [run('deps', 'failure', 0, '10:10'), run('deps', 'success', 1, '11:10')],
+      labelEvents: [label('deps-approved', '10:30', 'tada-bot')],
+    });
+    expect(computeTrust([fixed, botLabel], { owner: OWNER, now: NOW }).total.caught.deps).toBe(2);
+  });
+
+  it('a commit pushed after the label that makes it pass is still a catch (AI review on #25)', () => {
+    // Fail on commit 0, Daniel labels at 10:30, then commit 1 (11:00) removes the package.
+    const m = computeTrust(
+      [
+        pr({
+          number: 95,
+          commits,
+          checks: [run('deps', 'failure', 0, '10:10'), run('deps', 'success', 1, '11:10')],
+          labelEvents: [label('deps-approved', '10:30')],
+        }),
+      ],
+      { owner: OWNER, now: NOW },
+    );
+    expect(m.total.caught.deps).toBe(1);
+  });
+
+  it('a label with no known actor approves nothing', () => {
+    const p = pr({
+      number: 96,
+      commits,
+      checks: [run('deps', 'failure', 0, '10:10'), run('deps', 'success', 1, '11:40')],
+      labelEvents: [label('deps-approved', '11:30', '')],
+    });
+    expect(computeTrust([p], { owner: '', now: NOW }).total.caught.deps).toBe(1);
+  });
+
+  it('an AI review that posted nothing counts as review-missing, not flaky or caught', () => {
+    const m = computeTrust(
+      [
+        pr({
+          number: 93,
+          commits,
+          checks: [
+            run('ai-review', 'failure', 1, '11:10', ['review-missing']),
+            run('ai-review', 'success', 1, '11:40'), // re-run on the label
+          ],
+        }),
+        // Another ai-review failure (say, a bad secret) is judged as before.
+        pr({
+          number: 94,
+          commits,
+          checks: [
+            run('ai-review', 'failure', 1, '11:10'),
+            run('ai-review', 'success', 1, '11:40'),
+          ],
+        }),
+      ],
+      { owner: OWNER, now: NOW },
+    );
+    expect(m.total.reviewMissing).toBe(1);
+    expect(m.total.flakyRuns).toBe(1);
+    expect(trustReport(m)).toContain('| AI review posted nothing | 1 | 1 |');
+  });
+});
