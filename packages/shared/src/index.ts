@@ -17,3 +17,4 @@ export * from './weather';
 export * from './slowTv';
 export * from './nameVoice';
 export * from './tracker';
+export * from './trust';

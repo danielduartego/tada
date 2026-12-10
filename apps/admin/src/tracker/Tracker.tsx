@@ -9,9 +9,13 @@ import {
 import { doc, onSnapshot } from 'firebase/firestore';
 import {
   boardColumns,
+  commitUrl,
   filterTasks,
   needsAnswer,
   trackerBoardDoc,
+  trackerMetricsDoc,
+  trustCards,
+  type TrustMetrics,
   type TaskStatus,
   type TrackerBoard,
   type TrackerTask,
@@ -22,10 +26,15 @@ import { BotIcon } from './BotIcon';
 const REPO = 'https://github.com/danielduartego/tada';
 const HIDE_DONE = 'tasktracker.hideDone';
 
+/** The tab in the address (#trust), so a reload or a shared link keeps it (TASK-033). */
+type View = 'board' | 'trust';
+const viewFromHash = (): View => (location.hash === '#trust' ? 'trust' : 'board');
+
 const STATUS_LABEL: Record<TaskStatus, string> = {
   postponed: 'Postponed',
   ready: 'Ready',
   'in-progress': 'In progress',
+  'in-review': 'In review',
   blocked: 'Blocked',
   done: 'Done',
 };
@@ -86,6 +95,19 @@ export function Tracker() {
   return <Board />;
 }
 
+function Tabs({ view }: { view: View }) {
+  return (
+    <nav className="tt-tabs" aria-label="View">
+      <a className="tt-pill" href="#board" aria-current={view === 'board' ? 'page' : undefined}>
+        Board
+      </a>
+      <a className="tt-pill" href="#trust" aria-current={view === 'trust' ? 'page' : undefined}>
+        Trust
+      </a>
+    </nav>
+  );
+}
+
 function readHideDone(): boolean {
   try {
     return localStorage.getItem(HIDE_DONE) === '1';
@@ -100,7 +122,13 @@ function Board() {
   const [hideDone, setHideDone] = useState(readHideDone);
   const [openId, setOpenId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [view, setView] = useState<View>(viewFromHash);
 
+  useEffect(() => {
+    const onHash = () => setView(viewFromHash());
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
   useEffect(
     () =>
       onSnapshot(
@@ -139,64 +167,75 @@ function Board() {
           <BotIcon size={26} />
           TaskTracker
         </span>
-        <input
-          className="tt-filter"
-          type="search"
-          placeholder="Filter tasks"
-          aria-label="Filter tasks"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <button
-          type="button"
-          className="tt-pill"
-          aria-pressed={hideDone}
-          onClick={() => setHideDone((h) => !h)}
-        >
-          Hide done
-        </button>
+        <Tabs view={view} />
+        {view === 'board' && (
+          <>
+            <input
+              className="tt-filter"
+              type="search"
+              placeholder="Filter tasks"
+              aria-label="Filter tasks"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <button
+              type="button"
+              className="tt-pill"
+              aria-pressed={hideDone}
+              onClick={() => setHideDone((h) => !h)}
+            >
+              Hide done
+            </button>
+          </>
+        )}
         <button type="button" className="tt-pill tt-quiet" onClick={() => void signOut(auth)}>
           Sign out
         </button>
       </header>
 
-      <main className="tt-main">
-        <div className="tt-head">
-          <h1 className="tt-hero">TaskTracker</h1>
-          <p className="tt-muted">
-            {board === undefined
-              ? 'Loading…'
-              : board === null
-                ? 'No board yet. Run npm run tracker:sync.'
-                : `${tasks.length} tasks · synced ${ago(board.syncedAt, now)}`}
-          </p>
-        </div>
-        <div className="tt-board">
-          {columns.map((c) => (
-            <section key={c.status} className={`tt-col s-${c.status}`} aria-label={c.label}>
-              <h2 className="tt-col-head">
-                <span className={`tt-dot s-${c.status}`} aria-hidden />
-                {c.label}
-                <span className="tt-count">{c.tasks.length}</span>
-              </h2>
-              <div className="tt-cards">
-                {c.tasks.map((t) => (
-                  <Card
-                    key={t.id}
-                    t={t}
-                    ask={needsAnswer(t, tasks)}
-                    on={t.id === openId}
-                    onOpen={() => setOpenId(t.id)}
-                  />
-                ))}
-                {c.tasks.length === 0 && <p className="tt-empty">Nothing here</p>}
-              </div>
-            </section>
-          ))}
-        </div>
-      </main>
+      {view === 'trust' ? (
+        <Trust now={now} />
+      ) : (
+        <main className="tt-main">
+          <div className="tt-head">
+            <h1 className="tt-hero">TaskTracker</h1>
+            <p className="tt-muted">
+              {board === undefined
+                ? 'Loading…'
+                : board === null
+                  ? 'No board yet. Run npm run tracker:sync.'
+                  : `${tasks.length} tasks · synced ${ago(board.syncedAt, now)}`}
+            </p>
+          </div>
+          <div className="tt-board">
+            {columns.map((c) => (
+              <section key={c.status} className={`tt-col s-${c.status}`} aria-label={c.label}>
+                <h2 className="tt-col-head">
+                  <span className={`tt-dot s-${c.status}`} aria-hidden />
+                  {c.label}
+                  <span className="tt-count">{c.tasks.length}</span>
+                </h2>
+                <div className="tt-cards">
+                  {c.tasks.map((t) => (
+                    <Card
+                      key={t.id}
+                      t={t}
+                      ask={needsAnswer(t, tasks)}
+                      on={t.id === openId}
+                      onOpen={() => setOpenId(t.id)}
+                    />
+                  ))}
+                  {c.tasks.length === 0 && <p className="tt-empty">Nothing here</p>}
+                </div>
+              </section>
+            ))}
+          </div>
+        </main>
+      )}
 
-      {open && <Panel t={open} ask={needsAnswer(open, tasks)} onClose={() => setOpenId(null)} />}
+      {view === 'board' && open && (
+        <Panel t={open} ask={needsAnswer(open, tasks)} onClose={() => setOpenId(null)} />
+      )}
     </div>
   );
 }
@@ -289,7 +328,7 @@ function Panel({ t, ask, onClose }: { t: TrackerTask; ask: boolean; onClose: () 
                 <a
                   key={c}
                   className="tt-pill tt-mono"
-                  href={`${REPO}/commit/${c}`}
+                  href={commitUrl(t.number, c)}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -301,5 +340,63 @@ function Panel({ t, ask, onClose }: { t: TrackerTask; ask: boolean; onClose: () 
         )}
       </aside>
     </>
+  );
+}
+
+/** The Trust tab (TASK-033): the five numbers from tracker/metrics, each with its weekly trend. */
+function Trust({ now }: { now: number }) {
+  const [m, setM] = useState<TrustMetrics | null | undefined>(undefined);
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, trackerMetricsDoc()),
+        (s) => setM(s.exists() ? (s.data() as TrustMetrics) : null),
+        () => setM(null),
+      ),
+    [],
+  );
+  const start = m?.measureStart
+    ? `Measuring ${day(m.measureStart)} to ${day(m.measureEnd)}`
+    : 'The 4-week measurement starts when TASK-033 merges';
+  return (
+    <main className="tt-main">
+      <div className="tt-head">
+        <h1 className="tt-hero">Trust</h1>
+        <p className="tt-muted">
+          {m === undefined
+            ? 'Loading…'
+            : m === null
+              ? 'No numbers yet. The metrics job runs on Mondays (Actions › metrics).'
+              : `${start} · counted since ${day(m.since)} · updated ${ago(m.generatedAt, now)}`}
+        </p>
+      </div>
+      {m && (
+        <div className="tt-trust">
+          {trustCards(m).map((c) => (
+            <section key={c.label} className="tt-metric" aria-label={c.label}>
+              <h2 className="tt-metric-label">{c.label}</h2>
+              <p className="tt-metric-value">{c.value}</p>
+              <p className="tt-muted tt-metric-detail">{c.detail}</p>
+              <Trend values={c.trend} weeks={m.weeks.map((w) => w.week)} />
+            </section>
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}
+
+function Trend({ values, weeks }: { values: number[]; weeks: string[] }) {
+  if (values.length === 0) return null;
+  const max = Math.max(1, ...values);
+  return (
+    <div className="tt-trend" role="img" aria-label={`Weekly: ${values.join(', ')}`}>
+      {values.map((v, i) => (
+        <span key={weeks[i]} className="tt-bar-col" title={`Week ${weeks[i]}: ${v}`}>
+          <span className="tt-bar" style={{ height: `${Math.max(4, (v / max) * 100)}%` }} />
+          <span className="tt-bar-week">{weeks[i]?.slice(5)}</span>
+        </span>
+      ))}
+    </div>
   );
 }

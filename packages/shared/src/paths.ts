@@ -102,3 +102,10 @@ export const developmentContentDoc = (ageKey: AgeKey) => `${CONTENT}/development
 
 /** TaskTracker's board (TASK-022): tracker/board. */
 export const trackerBoardDoc = () => `${TRACKER}/${TRACKER_BOARD_ID}`;
+
+/** Trust metrics (TASK-033): tracker/metrics, and a weekly snapshot tracker/metrics-YYYY-WW. */
+export const trackerMetricsDoc = () => `${TRACKER}/metrics`;
+export const trackerMetricsWeekDoc = (week: string) => {
+  if (!/^\d{4}-\d{2}$/.test(week)) throw new Error(`Not a week (YYYY-WW): ${week}`);
+  return `${TRACKER}/metrics-${week}`;
+};
