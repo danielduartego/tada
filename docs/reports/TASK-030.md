@@ -122,3 +122,8 @@ It sets up:
 2. Dependabot's PRs (#1–#5) now get CI. Once the checks are required (TASK-032), should merging one, which deploys automatically, need Daniel's approval?
 
 ## Shipped (2026-12-09)
+
+- **Pushed:** 1d6161b (this report and status) on top of 3f84fe3 (the workflows, script and docs) to https://github.com/danielduartego/tada `main`.
+- **CI:** green on `main` (run 48460297483, all six jobs).
+- **Deploy:** none, as the task says. Each push to `main` now starts the Deploy workflow, which stops at the missing repo variables until Daniel's steps above are done. Live sites unchanged: https://mytada-admin.web.app, https://mytada-tv.web.app.
+- **TaskTracker:** `npm run tracker:sync` ran from the Mac after this report's last commit. Actions can't run it yet because the variables aren't set.
