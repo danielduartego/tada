@@ -1,6 +1,6 @@
 # TASK-038: Metrics and AI review fixes (CTO answers to TASK-037)
 
-Status: ready
+Status: in-progress
 Deploy: none
 Spec: docs/reports/TASK-037.md questions
 

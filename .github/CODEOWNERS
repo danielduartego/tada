@@ -38,6 +38,7 @@ package.json @danielduartego
 /functions/scripts/testsFirst.ts @danielduartego
 /functions/scripts/testsFirstRun.ts @danielduartego
 /functions/scripts/depsGate.ts @danielduartego
+/functions/scripts/reviewPosted.ts @danielduartego
 /functions/scripts/agentPolicy.test.ts @danielduartego
 /functions/scripts/reviewGates.test.ts @danielduartego
 /docs/security/ @danielduartego

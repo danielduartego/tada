@@ -48,7 +48,7 @@ As of 2026-12-10. **4-week measurement in progress** (2026-12-10 to 2027-01-07).
 
 |                                                          |       |
 | -------------------------------------------------------- | ----: |
-| AI-authored PRs merged                                   |     6 |
+| AI-authored PRs merged                                   |     7 |
 | Issues caught by the scanners (CodeQL)                   |     1 |
 | Issues caught by the second-model review                 |     1 |
 | PRs held by the dependency gate until the owner approved |     3 |

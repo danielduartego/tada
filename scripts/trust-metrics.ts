@@ -80,7 +80,12 @@ interface Review {
 }
 interface CheckRuns {
   total_count: number;
-  check_runs: { name: string; conclusion: string | null; completed_at: string | null }[];
+  check_runs: {
+    id: number;
+    name: string;
+    conclusion: string | null;
+    completed_at: string | null;
+  }[];
 }
 
 /** Every check run on a commit, re-runs included, across pages (AI review on #21). */
@@ -95,10 +100,26 @@ async function checkRuns(sha: string): Promise<CheckRuns['check_runs']> {
   }
 }
 
+interface IssueEvent {
+  event: string;
+  created_at: string;
+  label?: { name: string };
+  actor?: { login: string } | null;
+}
+
+/** Annotation titles of a failed ai-review run, e.g. review-missing (TASK-038). */
+async function annotations(runId: number): Promise<string[]> {
+  const list = await api<{ title: string | null }[]>(
+    `repos/${REPO}/check-runs/${runId}/annotations`,
+  );
+  return list.map((a) => a.title ?? '').filter(Boolean);
+}
+
 async function facts(p: Pull): Promise<PrFacts> {
-  const [commits, reviews] = await Promise.all([
+  const [commits, reviews, events] = await Promise.all([
     pages<Commit>(`repos/${REPO}/pulls/${p.number}/commits`),
     pages<Review>(`repos/${REPO}/pulls/${p.number}/reviews`),
+    pages<IssueEvent>(`repos/${REPO}/issues/${p.number}/events`),
   ]);
   const checks = (
     await Promise.all(
@@ -107,6 +128,9 @@ async function facts(p: Pull): Promise<PrFacts> {
       ),
     )
   ).flat();
+  for (const c of checks)
+    if (c.name === 'ai-review' && c.conclusion === 'failure')
+      Object.assign(c, { annotations: await annotations(c.id) });
   return {
     number: p.number,
     title: p.title,
@@ -128,7 +152,11 @@ async function facts(p: Pull): Promise<PrFacts> {
       conclusion: c.conclusion,
       commit: c.commit,
       at: c.completed_at,
+      ...('annotations' in c ? { annotations: c.annotations as string[] } : {}),
     })),
+    labelEvents: events
+      .filter((e) => e.event === 'labeled' && e.label)
+      .map((e) => ({ name: e.label!.name, at: e.created_at, actor: e.actor?.login ?? '' })),
   };
 }
 

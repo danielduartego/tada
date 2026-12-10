@@ -20,7 +20,16 @@ export interface PrFacts {
    * Every check run on every commit of the PR, re-runs included: `commit` is the commit's index
    * (0 = first), `at` when the run finished (ISO).
    */
-  checks: { name: string; conclusion: string | null; commit?: number; at?: string | null }[];
+  checks: {
+    name: string;
+    conclusion: string | null;
+    commit?: number;
+    at?: string | null;
+    /** Annotation titles on a failed run, e.g. `review-missing` (TASK-038). */
+    annotations?: string[];
+  }[];
+  /** When labels were added, and by whom (TASK-038: `deps-approved`, `no-tests`). */
+  labelEvents?: { name: string; at: string; actor: string }[];
 }
 
 export interface Caught {
@@ -46,6 +55,8 @@ export interface MetricValues {
   mergeHours: { median: number | null; p90: number | null };
   /** Failed checks on AI PRs that passed on a plain re-run of the same commit (TASK-034). */
   flakyRuns: number;
+  /** ai-review runs that ended red because the reviewer posted nothing (TASK-038). */
+  reviewMissing: number;
 }
 
 export interface TrustMetrics {
@@ -100,8 +111,9 @@ export function median(values: readonly number[]): number | null {
 const failed = (pr: PrFacts, match: (name: string) => boolean) =>
   pr.checks.some((c) => c.conclusion === 'failure' && match(c.name));
 
-/** Checks that pass again on the same commit after Daniel's label, not after a re-run. */
-const LABEL_GATED = new Set(['deps', 'tests-first']);
+/** Checks Daniel's label can turn green, and the label that does it (TASK-034, TASK-038). */
+const APPROVAL_LABEL: Record<string, string> = { deps: 'deps-approved', 'tests-first': 'no-tests' };
+export const REVIEW_MISSING = 'review-missing';
 
 type Check = PrFacts['checks'][number];
 const order = (c: Check) => [c.commit ?? 0, c.at ?? ''] as const;
@@ -112,19 +124,37 @@ const after = (a: Check, b: Check) => {
 };
 
 /**
- * What a failed run turned out to be (TASK-034), from the first pass of the same check after it:
+ * What a failed run turned out to be, from the first pass of the same check after it:
+ * - `review-missing`: the AI review posted nothing (TASK-038), never flaky or caught;
+ * - `approved`: deps or tests-first passed after the owner added its label in between
+ *   (TASK-038), or on the same commit (TASK-034);
  * - `catch`: it passed on a later commit, so code changed before it passed;
  * - `flaky`: it passed again on the same commit (a plain re-run);
- * - `approved`: deps or tests-first passed on the same commit (Daniel's label);
  * - `open`: it never passed.
  */
-export function judgeFailure(pr: PrFacts, fail: Check): 'catch' | 'flaky' | 'approved' | 'open' {
+export function judgeFailure(
+  pr: PrFacts,
+  fail: Check,
+  owner = '',
+): 'catch' | 'flaky' | 'approved' | 'open' | 'review-missing' {
+  if (fail.annotations?.includes(REVIEW_MISSING)) return 'review-missing';
   const next = pr.checks
     .filter((c) => c.name === fail.name && c.conclusion === 'success' && after(c, fail))
     .sort((a, b) => (after(a, b) ? 1 : after(b, a) ? -1 : 0))[0];
   if (!next) return 'open';
+  const label = APPROVAL_LABEL[fail.name];
+  if (label) {
+    const approvedBetween = (pr.labelEvents ?? []).some(
+      (e) =>
+        e.name === label &&
+        e.actor === owner &&
+        e.at > (fail.at ?? '') &&
+        (!next.at || e.at <= next.at),
+    );
+    if (approvedBetween || (next.commit ?? 0) === (fail.commit ?? 0)) return 'approved';
+  }
   if ((next.commit ?? 0) > (fail.commit ?? 0)) return 'catch';
-  return LABEL_GATED.has(fail.name) ? 'approved' : 'flaky';
+  return 'flaky';
 }
 
 /**
@@ -132,17 +162,23 @@ export function judgeFailure(pr: PrFacts, fail: Check): 'catch' | 'flaky' | 'app
  * failures on the PR's first commit don't count: it holds only the new tests and fails by
  * design (tests first, TASK-031).
  */
-const caughtBy = (pr: PrFacts, match: (name: string) => boolean, skipFirst = false) =>
+const caughtBy = (
+  pr: PrFacts,
+  owner: string,
+  match: (name: string) => boolean,
+  skipFirst = false,
+) =>
   pr.checks.some(
     (c) =>
       c.conclusion === 'failure' &&
       match(c.name) &&
       !(skipFirst && c.commit === 0 && pr.commits.length > 1) &&
-      judgeFailure(pr, c) === 'catch',
+      judgeFailure(pr, c, owner) === 'catch',
   );
 
-const flakyRuns = (pr: PrFacts) =>
-  pr.checks.filter((c) => c.conclusion === 'failure' && judgeFailure(pr, c) === 'flaky').length;
+const failuresJudged = (pr: PrFacts, owner: string, verdict: string) =>
+  pr.checks.filter((c) => c.conclusion === 'failure' && judgeFailure(pr, c, owner) === verdict)
+    .length;
 
 function values(prs: readonly PrFacts[], owner: string): MetricValues {
   const ai = prs.filter((p) => p.labels.includes('ai-authored'));
@@ -164,9 +200,11 @@ function values(prs: readonly PrFacts[], owner: string): MetricValues {
   return {
     aiMerged: merged.length,
     caught: {
-      scanner: count((p) => has(p, 'caught:scanner') || caughtBy(p, SCANNER_CHECKS)),
-      tests: count((p) => has(p, 'caught:tests') || caughtBy(p, (n) => TEST_CHECKS.has(n), true)),
-      deps: count((p) => has(p, 'caught:deps') || caughtBy(p, (n) => n === 'deps')),
+      scanner: count((p) => has(p, 'caught:scanner') || caughtBy(p, owner, SCANNER_CHECKS)),
+      tests: count(
+        (p) => has(p, 'caught:tests') || caughtBy(p, owner, (n) => TEST_CHECKS.has(n), true),
+      ),
+      deps: count((p) => has(p, 'caught:deps') || caughtBy(p, owner, (n) => n === 'deps')),
       aiReview: count((p) => has(p, 'caught:ai-review')),
       human: count(
         (p) =>
@@ -179,7 +217,8 @@ function values(prs: readonly PrFacts[], owner: string): MetricValues {
     blockedPackages: blocked.length,
     refusedPackages: blocked.filter((p) => !p.mergedAt).length,
     mergeHours: { median: median(hours), p90: percentile(hours, 90) },
-    flakyRuns: ai.reduce((n, p) => n + flakyRuns(p), 0),
+    flakyRuns: ai.reduce((n, p) => n + failuresJudged(p, owner, 'flaky'), 0),
+    reviewMissing: ai.reduce((n, p) => n + failuresJudged(p, owner, REVIEW_MISSING), 0),
   };
 }
 
@@ -297,6 +336,7 @@ export function trustReport(m: TrustMetrics): string {
     row('Open to merge, median', (v) => hoursText(v.mergeHours.median)),
     row('Open to merge, 90th percentile', (v) => hoursText(v.mergeHours.p90)),
     row('Flaky runs', (v) => v.flakyRuns ?? 0),
+    row('AI review posted nothing', (v) => v.reviewMissing ?? 0),
     '',
   ].join('\n');
 }

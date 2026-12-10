@@ -1,6 +1,6 @@
 # Trust metrics
 
-Generated 2026-12-10 17:16 UTC by `scripts/trust-metrics.ts` (TASK-033). Rules: `docs/security/METRICS.md`.
+Generated 2026-12-10 17:56 UTC by `scripts/trust-metrics.ts` (TASK-033). Rules: `docs/security/METRICS.md`.
 
 - Counted from: 2026-12-09
 - 4-week measurement: 2026-12-10 to 2027-01-07
@@ -8,10 +8,10 @@ Generated 2026-12-10 17:16 UTC by `scripts/trust-metrics.ts` (TASK-033). Rules: 
 
 | Metric | 2026-50 | Total |
 | --- | --- | --- |
-| AI PRs merged | 6 | 6 |
+| AI PRs merged | 7 | 7 |
 | Caught: scanner | 1 | 1 |
 | Caught: tests | 0 | 0 |
-| Caught: dependency gate | 1 | 1 |
+| Caught: dependency gate | 0 | 0 |
 | Caught: AI review | 1 | 1 |
 | Caught: human | 0 | 0 |
 | Needed human changes | 0% | 0% |
@@ -19,3 +19,4 @@ Generated 2026-12-10 17:16 UTC by `scripts/trust-metrics.ts` (TASK-033). Rules: 
 | Open to merge, median | 0.2 h | 0.2 h |
 | Open to merge, 90th percentile | 0.4 h | 0.4 h |
 | Flaky runs | 1 | 1 |
+| AI review posted nothing | 0 | 0 |
