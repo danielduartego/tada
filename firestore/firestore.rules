@@ -357,3 +357,4 @@ service cloud.firestore {
     }
   }
 }
+// TASK-032 demo: a PR touching firestore/ needs the code owner. Never merge.
