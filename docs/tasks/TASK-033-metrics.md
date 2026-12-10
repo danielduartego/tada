@@ -1,6 +1,6 @@
 # TASK-033: Trust metrics in TaskTracker
 
-Status: ready
+Status: in-progress
 Deploy: auto (through the merge pipeline)
 Spec: Daniel's plan step 8; TaskTracker (TASK-022)
 

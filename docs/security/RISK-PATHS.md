@@ -28,6 +28,7 @@ A PR that touches any of these paths needs Daniel's review as **code owner** (`.
 | `/scripts/setup-*` | Google Cloud IAM and Workload Identity setup |
 | `/scripts/protect-main.sh` | branch protection |
 | `/scripts/no-secrets.mjs` | the build's check that no key reaches a bundle |
+| `/scripts/trust-metrics.ts` | writes production Firestore (`tracker/metrics`) from the weekly Action; the trust numbers themselves |
 | `/functions/scripts/deployTargets.ts` | decides what a merge deploys |
 | `/functions/scripts/deployPlan.ts` | the deploy plan the workflow runs |
 | `/functions/scripts/testsFirst.ts` | the `tests-first` check's rules |
