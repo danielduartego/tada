@@ -20,14 +20,14 @@ Spec: sections of docs/SPEC.md to read
 
 Only the CTO writes tasks. Only Claude Code changes `Status` and writes `docs/reports/TASK-NNN.md`.
 
-## Ship after every task (approved by Daniel)
+## Ship after every task (approved by Daniel; deploys moved to GitHub Actions in TASK-030)
 
 Every finished task ends with:
 
-1. `npm run check && npm run build` passing. If they fail, nothing is pushed or deployed and the task is `blocked`.
+1. `npm run check && npm run build` passing. If they fail, nothing is pushed and the task is `blocked`.
 2. Push to GitHub: `git push origin main` (repo: https://github.com/danielduartego/tada).
-3. Publish to Firebase: deploy what the task changed, using the `Deploy` field, or, when it says `auto`, the targets whose files changed (`firestore/` → rules, `functions/` → functions, `apps/admin/` → admin, `apps/tv/` → tv, `packages/shared/` → everything that imports it). `none` means nothing to deploy.
-4. Update TaskTracker: `npm run tracker:sync` (writes every task's state to `tracker/board`, Daniel's private board at https://mytada-admin.web.app/task-tracker). Run it after the report's last commit, so the board shows the final state.
+3. Publish to Firebase: **only through GitHub Actions.** The push starts the Deploy workflow (`.github/workflows/deploy.yml`): CI again, then the targets whose files changed (`firestore/` or `storage/` → rules, `functions/` → functions, `apps/admin/` → admin, `apps/tv/` → tv, `packages/shared/`, `package*.json` → functions, admin and tv, `firebase.json` → all; docs, tests, fixtures and dev scripts → nothing), then `tracker:sync`. Never run `npm run deploy:*` locally. Watch the run (`gh run watch`), and put its result and the live URLs in the report; a failed deploy makes the task `blocked`. The `Deploy` field says what the task expects to go out; `none` means the run should deploy nothing.
+4. Update TaskTracker: the Deploy workflow runs `npm run tracker:sync` after every push to `main`. Until the deploy variables are set (TASK-030), run it by hand after the report's last commit.
 
 ## Privacy (the repo is public)
 

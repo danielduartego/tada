@@ -95,6 +95,9 @@ docs/design/rebrand/       the approved tada design (2026-11-26): *.dc.html artb
 firebase.json              Firestore rules/indexes, functions (source functions/dist), 2 hosting targets, emulators
 .firebaserc                project mytada + hosting targets admin → mytada-admin, tv → mytada-tv
 docs/SPEC.md               product + architecture spec
+.github/workflows/         ci.yml (checks on PRs and main), deploy.yml (checks → changed targets → tracker:sync, WIF); .github/actions/setup (Node, npm ci, Java + emulator cache)
+scripts/setup-github-deploy.sh  one-time WIF + deploy service account setup (Daniel runs it)
+functions/scripts/deployTargets.ts  changed paths → deploy targets (pure, tested); deployPlan.ts is its CLI for the workflow
 ```
 
 ## Firestore rule: everything is under the family
@@ -302,13 +305,15 @@ The only top-level collections are the shared ones from the spec: `devices/{devi
 - Custom tokens (`tvSession`) need the functions' runtime service account to have **Service Account Token Creator** on itself (`iam.serviceAccounts.signBlob`).
 - **Never commit service account keys.**
 
-## Deployment rules
+## Deployment rules (TASK-030: deploys run only in GitHub Actions)
 
-- Develop and test against the emulators; deploy only when Daniel asks.
-- Before any deploy, run tests and the build, and say what will be deployed.
-- Deploy the smallest target that changed (`--only hosting:tv`, `--only functions:syncKidsCalendar`).
-- Never deploy Firestore rules that weren't run through the rules tests.
-- After a deploy, print the live URLs and the deployed function names.
+- **Deploys happen only through GitHub Actions after a push or merge to `main`.** Never run `npm run deploy:*` or `firebase deploy` from a Mac. The `deploy:*` scripts stay for emergencies Daniel runs himself.
+- `.github/workflows/ci.yml` runs on every PR and push to `main`: Lint, Typecheck, Unit tests, Rules tests (emulators), Functions tests (emulators), Build (one job each, the required checks).
+- `.github/workflows/deploy.yml` on push to `main`: the same checks (calls `ci.yml`), then deploys only the targets whose files changed (`functions/scripts/deployTargets.ts`, the README's path rules; tests, fixtures, dev scripts and the APK shell deploy nothing), then `tracker:sync`. Manual runs (Actions › Deploy › Run workflow) pick `all`, `rules`, `functions`, `admin`, `tv`, `content` (seed:content) or `tracker`, with a dry-run box.
+- Sign-in is Workload Identity Federation: deploy account `github-deploy@`, provider limited to `danielduartego/tada` on `refs/heads/main`. No JSON keys anywhere. `scripts/setup-github-deploy.sh` (Daniel, once; `--dry-run` prints the commands) sets it up and prints the repo variables `GCP_PROJECT`, `WIF_PROVIDER`, `DEPLOY_SA`, plus `ADMIN_ENV`/`TV_ENV` (the apps' `VITE_*` web config, written to `.env.production.local` in the job). Without them the deploy job stops with "Deploy is not set up"; CI still runs.
+- A missing permission in a deploy is fixed by adding the role to `ROLES` in the setup script (with its reason) and Daniel re-running it; never widen to Owner or Editor.
+- Develop and test against the emulators. Never deploy Firestore rules that weren't run through the rules tests (CI runs them before every deploy).
+- After a push, report the Deploy run's result and the live URLs from its summary.
 
 ## Privacy (TASK-028): the repo is public
 

@@ -1,6 +1,6 @@
 # TASK-030: CI and deploy on merge (GitHub Actions)
 
-Status: ready
+Status: in-progress
 Deploy: none (this task builds the pipeline that deploys from now on)
 Spec: Daniel's plan steps 3 and 8 foundation; current deploy scripts in package.json
 
