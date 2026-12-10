@@ -22,6 +22,7 @@ import {
 } from '@tada/shared';
 import { auth, db } from '../lib/firebase';
 import { BotIcon } from './BotIcon';
+import { signOutOrSay } from '../lib/signOut';
 
 const REPO = 'https://github.com/danielduartego/tada';
 const HIDE_DONE = 'tasktracker.hideDone';
@@ -188,7 +189,16 @@ function Board() {
             </button>
           </>
         )}
-        <button type="button" className="tt-pill tt-quiet" onClick={() => void signOut(auth)}>
+        <button
+          type="button"
+          className="tt-pill tt-quiet"
+          onClick={() =>
+            void signOutOrSay(
+              () => signOut(auth),
+              (m) => alert(m),
+            )
+          }
+        >
           Sign out
         </button>
       </header>

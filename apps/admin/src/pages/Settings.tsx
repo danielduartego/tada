@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { useFamilyDevices, type FamilyData } from '../lib/live';
 import { routeHash, type Route } from '../lib/routes';
+import { signOutOrSay } from '../lib/signOut';
 import { cartoonsSummary, kidsSummary, scheduleSummary, tvsSummary } from '../lib/summaries';
 import { Icon } from '../ui/Icon';
 import { Head } from '../ui/parts';
@@ -15,6 +17,7 @@ export function Settings({
   email,
 }: FamilyData & { email: string | null }) {
   const devices = useFamilyDevices(familyId);
+  const [signOutNote, setSignOutNote] = useState<string | null>(null);
   const rows: { route: Route; icon: string; title: string; sub: string }[] = [
     {
       route: { page: 'kids' },
@@ -70,8 +73,20 @@ export function Settings({
           <span className="grow">
             <span className="title">Signed in with Google</span>
             {email && <span className="sub">{email}</span>}
+            {signOutNote && (
+              <span className="sub" role="alert">
+                {signOutNote}
+              </span>
+            )}
           </span>
-          <button type="button" className="btn" onClick={() => void signOut(auth)}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setSignOutNote(null);
+              void signOutOrSay(() => signOut(auth), setSignOutNote);
+            }}
+          >
             Sign out
           </button>
         </section>
