@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@tada/shared": "^0.1.0",
-    "firebase": "^12.19.0",
+    "firebase": "^13.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

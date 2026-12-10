@@ -1,6 +1,6 @@
 # TASK-035: Upgrade to Firebase 13 (Dependabot #5)
 
-Status: postponed
+Status: in-review
 Deploy: auto
 Spec: Dependabot PR #5 (@grpc/grpc-js, firebase 12 → 13, @firebase/rules-unit-testing 5 → 6); the note in docs/reports/TASK-032.md
 

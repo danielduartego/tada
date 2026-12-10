@@ -464,3 +464,7 @@ a {
   color: var(--muted);
   font-size: 10px;
 }
+
+.tt-note {
+  margin: 12px 24px 0;
+}

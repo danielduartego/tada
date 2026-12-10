@@ -2,6 +2,10 @@
 
 Maintained by the CTO. Latest first.
 
+- 2026-12-09: TASK-034 merged. TASK-035 (Firebase 13) switched to ready; it replaces and closes Dependabot #5.
+
+- 2026-12-09: TASK-034 in review (catch vs flaky rule, no weekly PR, #20 labelled caught:ai-review). CTO review OK. Dependabot #1-#4 and #15 merged; #16 closed by Dependabot (superseded); #5 waits for TASK-035. Measurement started with #20's merge.
+
 - 2026-12-09: TASK-033 in review (PR #20): Trust metrics, Dependabot skips tests-first, AI review once per PR. First measured catch: the AI review found 2 [should] and 2 [nit] on #20, fixed before merge. CTO answers: count a failed check as a catch only if code changed before it passed (else flaky); no weekly metrics PR. TASK-034 opened; TASK-035 (Firebase 13) postponed.
 
 - 2026-12-09: TASK-032 in review (PR #18): CODEOWNERS, dependency gate, Claude Sonnet review, merged = done in tracker; post-merge deploy of #17 failed on App Engine SA ActAs (nothing released), fixed in setup script. CTO review OK. Answers in TASK-033: Dependabot skips tests-first; AI review once per PR plus on-demand label. Daniel chose to keep gcloud/firebase logins (accepted risk, deny rules) and revoke ADC only.

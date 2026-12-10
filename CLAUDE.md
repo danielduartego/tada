@@ -8,6 +8,7 @@
 - **apps/tv**: React + Vite, fixed 1920×1080 layout, D-pad spatial navigation. Wrapped for Fire TV with Capacitor 8 (Android).
 - **apps/admin**: React + Vite, mobile-first, served from Firebase Hosting.
 - **functions**: Firebase Cloud Functions (TypeScript, Node 22), bundled with esbuild.
+- **Firebase JS SDK 13** (TASK-035) in the root, admin and TV. Its packages declare `node >= 24.12`; the SDK only runs in Node for tests (vitest, rules tests), and CI's Node 22 runs them. The functions use `firebase-admin`, not the web SDK. Admin sign-out goes through `signOutOrSay` (`apps/admin/src/lib/signOut.ts`), because `signOut()` now rejects while IndexedDB is busy.
 - **packages/shared** (`@tada/shared`): Firestore types, collection names and path builders. It is TS source only, imported directly by all three.
 - **Firebase** project **`mytada`** (`.firebaserc`): Firestore in `northamerica-northeast1` (Montreal, permanent), Functions in the same region (`FUNCTIONS_REGION`), Auth (Google for parents, custom tokens for TVs), Hosting sites `mytada-admin` (target `admin`) and `mytada-tv` (target `tv`), and Storage. **Local dev and tests always use the emulators under the offline project `demo-tada`, never `mytada`.**
 - Tooling: ESLint 10 flat config, Prettier, Vitest 5 (projects: shared, tv, admin, functions; rules tests run separately on the emulator).

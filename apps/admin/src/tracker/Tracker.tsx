@@ -22,6 +22,7 @@ import {
 } from '@tada/shared';
 import { auth, db } from '../lib/firebase';
 import { BotIcon } from './BotIcon';
+import { signOutOrSay } from '../lib/signOut';
 
 const REPO = 'https://github.com/danielduartego/tada';
 const HIDE_DONE = 'tasktracker.hideDone';
@@ -123,6 +124,7 @@ function Board() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [view, setView] = useState<View>(viewFromHash);
+  const [signOutNote, setSignOutNote] = useState<string | null>(null);
 
   useEffect(() => {
     const onHash = () => setView(viewFromHash());
@@ -188,10 +190,22 @@ function Board() {
             </button>
           </>
         )}
-        <button type="button" className="tt-pill tt-quiet" onClick={() => void signOut(auth)}>
+        <button
+          type="button"
+          className="tt-pill tt-quiet"
+          onClick={() => {
+            setSignOutNote(null);
+            void signOutOrSay(() => signOut(auth), setSignOutNote);
+          }}
+        >
           Sign out
         </button>
       </header>
+      {signOutNote && (
+        <p className="tt-muted tt-note" role="alert">
+          {signOutNote}
+        </p>
+      )}
 
       {view === 'trust' ? (
         <Trust now={now} />
