@@ -5,8 +5,8 @@
 #   bash scripts/protect-main.sh            # apply
 #   bash scripts/protect-main.sh --dry-run  # print the request only
 #
-# Pull requests only, 1 approval, stale approvals dismissed, the CI jobs and tests-first
-# required (from GitHub Actions only) and up to date, no force pushes or deletion, admins included.
+# Pull requests only, 1 approval, code owner review (TASK-032), stale approvals dismissed,
+# the CI jobs, tests-first and deps (TASK-032) required (from GitHub Actions only) and up to date, no force pushes or deletion, admins included.
 set -euo pipefail
 
 REPO="danielduartego/tada"
@@ -19,6 +19,7 @@ CHECKS=(
   "Functions tests (emulators)"
   "Build"
   "tests-first"
+  "deps"
 )
 
 checks_json=$(printf '{"context":"%s","app_id":'"$ACTIONS_APP_ID"'},' "${CHECKS[@]}")
@@ -28,7 +29,8 @@ BODY=$(cat <<EOF
   "enforce_admins": true,
   "required_pull_request_reviews": {
     "required_approving_review_count": 1,
-    "dismiss_stale_reviews": true
+    "dismiss_stale_reviews": true,
+    "require_code_owner_reviews": true
   },
   "restrictions": null,
   "allow_force_pushes": false,

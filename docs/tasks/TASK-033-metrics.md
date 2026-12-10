@@ -16,4 +16,6 @@ Measure for 4 weeks, starting when this merges.
 - TaskTracker: a **Trust** tab with the five numbers, a weekly trend for each, and the start date. Same openbot-style look.
 - Export: `docs/security/METRICS-REPORT.md` regenerated weekly (numbers only, no personal data), for Daniel's write-ups.
 
+- CTO answer to TASK-028: TaskTracker links commits of TASK-001 to 027 to `danielduartego/tada-archive` (private, Daniel can open it); TASK-028 onward to `danielduartego/tada`.
+
 Done when: the job runs, the tab shows the current numbers from the PRs so far, tests for the counting rules pass; shipped as a PR.

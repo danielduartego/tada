@@ -40,8 +40,10 @@ if $DRY; then
 else
   NUM="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
 fi
-# Cloud Functions (2nd gen) run as the default compute service account unless told otherwise.
-RUNTIME_SA="${NUM}-compute@developer.gserviceaccount.com"
+# Accounts the functions deploy must act as: 2nd-gen functions run as the default compute
+# account, and the Firebase CLI also checks the App Engine default account (the first
+# deploy from Actions failed without it: "iam.serviceAccounts.ActAs on <project>@appspot").
+RUNTIME_SAS=("${NUM}-compute@developer.gserviceaccount.com" "${PROJECT}@appspot.gserviceaccount.com")
 
 # Project roles for the deploy account, and why each is needed.
 ROLES=(
@@ -80,9 +82,12 @@ for role in "${ROLES[@]}"; do
   echo "  $role"
 done
 
-echo "== Act as the functions' runtime account (only that one)"
-run gcloud iam service-accounts add-iam-policy-binding "$RUNTIME_SA" --project "$PROJECT" \
-  --member "serviceAccount:$SA" --role roles/iam.serviceAccountUser --quiet --format none
+echo "== Act as the functions' runtime accounts (only those)"
+for rsa in "${RUNTIME_SAS[@]}"; do
+  run gcloud iam service-accounts add-iam-policy-binding "$rsa" --project "$PROJECT" \
+    --member "serviceAccount:$SA" --role roles/iam.serviceAccountUser --quiet --format none
+  echo "  $rsa"
+done
 
 echo "== Secrets the functions bind (on each secret, not the project)"
 for s in "${SECRETS[@]}"; do
