@@ -25,9 +25,18 @@ export const MAX_RUN_MS = 4 * 60 * 60_000;
 const TASK_ID = /^TASK-\d{3}$/;
 const TITLE_MAX = 80;
 
+/**
+ * What started the run: the repo's `/next` (the main conversation reports), or the repo's
+ * `/ship` (TASK-041: the CTO session runs /next in one developer subagent, which reports).
+ */
+export type Via = 'next' | 'ship';
+
 /** One /next run. Kept in the session's `$.state` (types/index.d.ts mirrors it). */
 export interface Run {
   startedAt: number;
+  via: Via;
+  /** In a /ship run: the one developer subagent that reports, bound by its first step. */
+  agentId: string | null;
   task: string | null;
   title: string | null;
   step: Step | null;
@@ -35,7 +44,10 @@ export interface Run {
   endedAt: number | null;
 }
 
-/** Who made the call: only the main conversation (no agent, no other mod) may report. */
+/**
+ * Who made the call. The main conversation (no agent) may report; so may, in a /ship run
+ * only, one developer subagent. Another mod never may.
+ */
 export interface Caller {
   agentId?: string;
   pluginId?: string;
@@ -43,9 +55,11 @@ export interface Caller {
 
 export type StepResult = { run: Run } | { error: string };
 
-/** /next was typed: a new run, with no task yet. */
-export const startRun = (now: number): Run => ({
+/** /next (or /ship) was typed: a new run, with no task yet. */
+export const startRun = (now: number, via: Via = 'next'): Run => ({
   startedAt: now,
+  via,
+  agentId: null,
   task: null,
   title: null,
   step: null,
@@ -54,6 +68,17 @@ export const startRun = (now: number): Run => ({
 
 const isActive = (run: Run | null, now: number): run is Run =>
   run !== null && run.endedAt === null && now - run.startedAt <= MAX_RUN_MS;
+
+/** A subagent may report only in a live /ship run, and only the one it is bound to. */
+const subagentMayReport = (run: Run | null, agentId: string, now: number): boolean =>
+  isActive(run, now) && run.via === 'ship' && (run.agentId === null || run.agentId === agentId);
+
+/**
+ * Whether the tool is offered to a caller: always to the main conversation (it refuses calls
+ * outside a run itself), and to a subagent only while it may report.
+ */
+export const mayOffer = (run: Run | null, agentId: string | undefined, now: number): boolean =>
+  agentId === undefined || subagentMayReport(run, agentId, now);
 
 /** Control characters (a terminal escape's ESC included) out, whitespace collapsed, trimmed. */
 const cleanTitle = (s: string): string =>
@@ -73,8 +98,15 @@ export function applyStep(
   caller: Caller,
   now: number,
 ): StepResult {
-  if (caller.agentId !== undefined || caller.pluginId !== undefined)
+  if (caller.pluginId !== undefined)
     return { error: 'Only the main conversation running /next may report progress.' };
+  if (caller.agentId !== undefined && !subagentMayReport(run, caller.agentId, now))
+    return {
+      error:
+        run?.via === 'ship' && run.agentId !== null
+          ? "Only this /ship run's developer subagent may report progress."
+          : 'Only the main conversation running /next may report progress.',
+    };
   if (!isActive(run, now)) return { error: 'No /next run is active: only /next reports progress.' };
 
   const step = input.step;
@@ -98,8 +130,9 @@ export function applyStep(
   if (task === null || title === null)
     return { error: 'The first step needs the task and title (task: "TASK-NNN", title).' };
 
+  const agentId = run.via === 'ship' ? (run.agentId ?? caller.agentId ?? null) : null;
   return {
-    run: { ...run, task, title, step: step as Step, endedAt: step === 'pr' ? now : null },
+    run: { ...run, agentId, task, title, step: step as Step, endedAt: step === 'pr' ? now : null },
   };
 }
 
@@ -137,7 +170,8 @@ export function progressView(run: Run, now: number): ProgressView {
       'done' | 'current' | 'todo',
   }));
   return {
-    label: run.task === null ? '/next: picking a task' : `${run.task} ${run.title ?? ''}`.trim(),
+    label:
+      run.task === null ? `/${run.via}: picking a task` : `${run.task} ${run.title ?? ''}`.trim(),
     steps,
     done: steps.filter((s) => s.state === 'done').length,
     total: STEPS.length,

@@ -1,7 +1,8 @@
 // tada-progress (TASK-042): a progress bar above the prompt while /next runs.
 //
-// Only /next starts a run (`skill.prompt` for the repo's own `next` command), and only the
-// main conversation may report steps, through the one tool this mod registers. It uses no
+// Only the repo's own /next or /ship starts a run (`skill.prompt` from projectSettings).
+// The main conversation reports steps through the one tool this mod registers; in a /ship
+// run (TASK-041), so does the one developer subagent the CTO session starts. It uses no
 // network, shell, files, models or other tools: docs/security/AGENT-POLICY.md, enforced by
 // functions/scripts/tadaProgress.test.ts. The bar's logic is pure, in ./progress.ts.
 import { atom, read, update } from 'claude-code';
@@ -14,6 +15,7 @@ import {
   TOOL_NAME,
   applyStep,
   endIfEmpty,
+  mayOffer,
   progressView,
   startRun,
 } from './progress';
@@ -25,7 +27,7 @@ const nowAtom = atom({ plugin: 'tada-progress', key: 'now' } as const, 0);
 
 const DESCRIPTION = [
   'Reports the step /next is on to the progress bar above the prompt.',
-  'Only for /next (.claude/commands/next.md); refused at any other time.',
+  'Only for /next (.claude/commands/next.md), also when /ship runs it in the developer subagent; refused at any other time.',
   'The first call names the task: { step: "tests", task: "TASK-NNN", title }.',
   `Then { step } for each of: ${STEPS.join(', ')}. "pr" ends the run.`,
 ].join(' ');
@@ -87,9 +89,21 @@ export const register: Register = (on) => {
     return next(e);
   });
 
-  // Subagents are never shown the tool, nor may they call it.
-  on('tool.offer', { tool: TOOL_NAME }, ($, e, next) =>
-    e.agentId === undefined ? next(e) : { isOffered: false },
+  // /ship (TASK-041), the repo's own command, starts a run that its developer subagent reports.
+  on('skill.prompt', { skill: 'ship' }, async ($, e, next) => {
+    if (e.source === 'projectSettings') {
+      await setRun($, startRun(await $.clock.now(), 'ship'));
+      startTicking($);
+    }
+
+    return next(e);
+  });
+
+  // Subagents are shown the tool only in a /ship run, and only the one bound to it.
+  on('tool.offer', { tool: TOOL_NAME }, async ($, e, next) =>
+    mayOffer(await read($, runAtom), e.agentId, await $.clock.now())
+      ? next(e)
+      : { isOffered: false },
   ).catch(() => ({ isOffered: false }));
 
   on('tool.run', { tool: TOOL_NAME }, async ($, e, next) => {
@@ -106,10 +120,8 @@ export const register: Register = (on) => {
     await setRun($, r.run);
     const label = r.run.step === null ? '' : STEP_LABELS[r.run.step];
 
-    return {
-      result: { task: r.run.task, step: r.run.step },
-      content: [{ type: 'text', text: `Progress: ${r.run.task} ${label}` }],
-    };
+    // The engine takes a string (or content blocks) as a tool's result, not an object.
+    return { result: `Progress: ${r.run.task} ${label}` };
   }).catch(($, e, next) =>
     next.called ? next(e) : { deny: 'tada-progress could not record the step.' },
   );
