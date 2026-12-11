@@ -123,12 +123,14 @@ function main() {
       console.log(
         `::error title=${REVIEW_MISSING}::The AI review finished without posting anything on this PR. Daniel can add the ai-review label to run it again.`,
       );
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     case 'review-failed':
       console.log(
         '::error title=review-failed::The AI review posted comments but failed for a reason other than its turn cap.',
       );
-      process.exit(1);
+      process.exitCode = 1;
+      return;
   }
 }
 
