@@ -13,8 +13,10 @@ How the team works:
 ```
 Status: ready | in-progress | in-review | done | blocked | postponed
 Deploy: auto | none | rules | functions | admin | tv | all
-Spec: sections of docs/SPEC.md to read
+Spec: the docs/SPEC.md sections and docs/notes/<topic>.md notes to read
 ```
+
+`Spec:` names every note the task needs (`docs/notes/weather.md`, …; the index is in CLAUDE.md): `/next` reads only those, so a missing note means missing context (TASK-040).
 
 `/next` skips `postponed` tasks; the CTO switches them to `ready` when it's their turn. `in-review` means the PR is open and waiting for Daniel. Merging the PR makes it `done`: the post-merge `tracker:sync` reads the merge from `main`'s history, so nobody edits the file again (TASK-032).
 
