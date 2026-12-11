@@ -1,6 +1,6 @@
 # TASK-041: tada-progress, a progress bar for /next
 
-Status: in-progress
+Status: in-review
 Deploy: none
 Spec: none (developer tooling). Daniel's request in chat, 2026-12-11. Written by Claude Code from that request; the CTO didn't write this task.
 
