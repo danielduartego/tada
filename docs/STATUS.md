@@ -2,6 +2,10 @@
 
 Maintained by the CTO. Latest first.
 
+- 2026-12-11: Daniel: token use is high. CTO: biggest costs are the very long CTO chat, CLAUDE.md at 50 KB loaded every Claude Code turn, and the Sonnet AI review with no turn cap on every PR. TASK-040 opened (CLAUDE.md under 8 KB with topic notes, lean /next, cheaper AI review).
+
+- 2026-12-11: TASK-039 in review: Environment Canada's station read +0.7 °C at 07:57, so the TV's -1° was close and Apple's -6° was off; fixed now-vs-today sky with moon at night, snow/rain by temperature, chance from the rest of today, stale-forecast guard. CTO review OK. Firestick unreachable because FIRETV isn't set locally since the privacy scrub; Daniel to add it to the gitignored settings.local.json.
+
 - 2026-12-11: Daniel: weather still wrong (TV -1° "Sunny, rain 69%" vs Apple -6° partly cloudy, snow 45%, at 07:57). CTO found: condition uses the daily code and ignores is_day; snow/rain defaults to rain; temperature cause to confirm (stale cache, grid elevation or model). TASK-039 opened.
 
 - 2026-12-10: TASK-038 in review (approved vs caught, silent AI review fails red). The AI review on its own PR caught 2 issues, fixed before merge. CTO review OK. No ready tasks.
