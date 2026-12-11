@@ -16,6 +16,7 @@ const NOTES = [
   'calendar',
   'cartoons',
   'commands',
+  'cto',
   'data-model',
   'deployment',
   'folder-map',

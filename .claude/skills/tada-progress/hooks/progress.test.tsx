@@ -138,3 +138,62 @@ test('PR opened fills the bar and ends the run', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /10m 00s/ })).toBeDefined();
   await ui.unmount();
 });
+
+test('/ship (TASK-041): its one developer subagent reports; others cannot', async ($, on) => {
+  mock.clock(on, { now: T0 });
+  on('tool.register', (_, e) => ({ value: { tool: `mcp__tada-progress__${e.name}` } }));
+  on('session.start', (_, e) => ({ cwd: e.cwd }));
+  on('skill.prompt', (_, e) => ({ text: e.text }));
+  on('tool.offer', () => ({ isOffered: true }));
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true });
+  await $.skill.prompt({ skill: 'ship', text: 'Build', source: 'projectSettings' });
+
+  const offer = (agentId: string) =>
+    $.tool.offer({
+      tool: TOOL,
+      provider: { plugin: 'tada-progress', tier: 'user' },
+      for: 'list',
+      agentId,
+    });
+  expect((await offer('dev1')).isOffered).toBe(true);
+
+  const ok = await $.tool.run({
+    tool: TOOL,
+    tool_use_id: 'tu8',
+    step: 'tests',
+    task: 'TASK-041',
+    title: 'CTO in Claude Code',
+    agentId: 'dev1',
+  });
+  expect(ok.deny).toBeUndefined();
+  expect((await offer('dev2')).isOffered).toBe(false);
+  const other = await $.tool.run({
+    tool: TOOL,
+    tool_use_id: 'tu9',
+    step: 'checks',
+    agentId: 'dev2',
+  });
+  expect(other.deny).toMatch(/developer subagent/);
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' });
+  expect((await ui.find({ type: 'Text', text: /TASK-041/ }))?.text).toMatch(/CTO in Claude Code/);
+  await ui.unmount();
+});
+
+test('a ship skill from elsewhere starts nothing', async ($, on) => {
+  mock.clock(on, { now: T0 });
+  on('tool.register', (_, e) => ({ value: { tool: `mcp__tada-progress__${e.name}` } }));
+  on('session.start', (_, e) => ({ cwd: e.cwd }));
+  on('skill.prompt', (_, e) => ({ text: e.text }));
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true });
+  await $.skill.prompt({ skill: 'ship', text: 'Ship', source: 'bundled' });
+
+  const r = await $.tool.run({
+    tool: TOOL,
+    tool_use_id: 'tu10',
+    step: 'tests',
+    task: 'TASK-041',
+    title: 'x',
+  });
+  expect(r.deny).toMatch(/no \/next run/i);
+});

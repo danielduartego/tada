@@ -21,8 +21,8 @@ On the living-room TV (Fire TV), kids work through their morning routine with th
   <img src="docs/readme/pipeline.png" alt="The delivery pipeline: plan, build, gate, ship and measure, with human checkpoints" width="100%">
 </p>
 
-1. **Task:** the founder and a Claude "CTO" write a task file with scope, risks and the tests that prove it ([`docs/tasks/`](docs/tasks/)).
-2. **Locked agent:** Claude Code builds it as a bot account with an allowlist: no production keys, no deploys, no push to `main` ([policy](docs/security/AGENT-POLICY.md)).
+1. **Task:** the founder and a Claude "CTO" write a task file with scope, risks and the tests that prove it ([`docs/tasks/`](docs/tasks/)). From the desk or the phone: CTO session (Claude Code) → developer subagent, started only after the founder's "go" ([how](docs/notes/cto.md)).
+2. **Locked agent:** the developer subagent builds it in a fresh context, as a bot account with an allowlist: no production keys, no deploys, no push to `main` ([policy](docs/security/AGENT-POLICY.md)).
 3. **Tests first:** the PR's first commit holds only the tests, and CI proves they fail there and pass at the end.
 4. **Pull request:** labelled `ai-authored`, with the report, the risky paths it touches and what will deploy.
 5. **Gates:** CI, CodeQL, secret scanning, a dependency gate and a second-model review run on every PR. Only the owner approves and merges.

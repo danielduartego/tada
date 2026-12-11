@@ -16,6 +16,7 @@ import {
   applyStep,
   endIfEmpty,
   formatElapsed,
+  mayOffer,
   progressView,
   startRun,
 } from '../../.claude/skills/tada-progress/hooks/progress';
@@ -38,7 +39,15 @@ function started(ms = 60_000) {
 describe('a /next run', () => {
   it('starts with no task, then the first step names it', () => {
     const run = startRun(T0);
-    expect(run).toEqual({ startedAt: T0, task: null, title: null, step: null, endedAt: null });
+    expect(run).toEqual({
+      startedAt: T0,
+      via: 'next',
+      agentId: null,
+      task: null,
+      title: null,
+      step: null,
+      endedAt: null,
+    });
     expect(progressView(run, T0 + 5_000)).toEqual({
       label: '/next: picking a task',
       steps: STEPS.map((id) => ({ id, label: expect.any(String), state: 'todo' })),
@@ -153,6 +162,64 @@ describe('only /next reports, and only well-formed steps', () => {
   });
 });
 
+describe('a /ship run: the developer subagent reports (TASK-041)', () => {
+  const DEV = { agentId: 'dev1' };
+
+  it('starts from /ship, with no task yet', () => {
+    const run = startRun(T0, 'ship');
+    expect(run).toMatchObject({ via: 'ship', agentId: null, task: null });
+    expect(progressView(run, T0).label).toBe('/ship: picking a task');
+  });
+
+  it('accepts the first subagent, binds the run to it and refuses any other', () => {
+    const r = applyStep(startRun(T0, 'ship'), first, DEV, T0 + 1);
+    if ('error' in r) throw new Error(r.error);
+    expect(r.run).toMatchObject({ agentId: 'dev1', task: 'TASK-042', step: 'tests' });
+    const next = applyStep(r.run, { step: 'checks' }, DEV, T0 + 2);
+    expect('run' in next && next.run.step).toBe('checks');
+    expect(applyStep(r.run, { step: 'checks' }, { agentId: 'other' }, T0 + 2)).toEqual({
+      error: expect.stringMatching(/developer subagent/),
+    });
+  });
+
+  it('the CTO session may report too; other mods never', () => {
+    expect(applyStep(startRun(T0, 'ship'), first, MAIN, T0)).toHaveProperty('run');
+    expect(applyStep(startRun(T0, 'ship'), first, { pluginId: 'other@x' }, T0)).toEqual({
+      error: expect.stringMatching(/main conversation/),
+    });
+    expect(
+      applyStep(startRun(T0, 'ship'), first, { agentId: 'dev1', pluginId: 'other@x' }, T0),
+    ).toHaveProperty('error');
+  });
+
+  it('a /next run still refuses subagents, and a finished /ship run refuses everyone', () => {
+    expect(applyStep(startRun(T0), first, DEV, T0)).toEqual({
+      error: expect.stringMatching(/main conversation/),
+    });
+    const r = applyStep(startRun(T0, 'ship'), first, DEV, T0);
+    if ('error' in r) throw new Error(r.error);
+    const done = applyStep(r.run, { step: 'pr' }, DEV, T0 + 1);
+    if ('error' in done) throw new Error(done.error);
+    expect(applyStep(done.run, { step: 'report' }, DEV, T0 + 2)).toHaveProperty('error');
+    expect(applyStep(startRun(T0, 'ship'), first, DEV, T0 + MAX_RUN_MS + 1)).toHaveProperty(
+      'error',
+    );
+  });
+
+  it('offers the tool to the main conversation, and to a subagent only in its /ship run', () => {
+    expect(mayOffer(null, undefined, T0)).toBe(true);
+    expect(mayOffer(startRun(T0), 'dev1', T0)).toBe(false);
+    expect(mayOffer(null, 'dev1', T0)).toBe(false);
+    const ship = startRun(T0, 'ship');
+    expect(mayOffer(ship, 'dev1', T0)).toBe(true);
+    const r = applyStep(ship, first, { agentId: 'dev1' }, T0);
+    if ('error' in r) throw new Error(r.error);
+    expect(mayOffer(r.run, 'dev1', T0)).toBe(true);
+    expect(mayOffer(r.run, 'dev2', T0)).toBe(false);
+    expect(mayOffer(ship, 'dev1', T0 + MAX_RUN_MS + 1)).toBe(false);
+  });
+});
+
 describe('formatElapsed', () => {
   it('reads seconds, minutes and hours', () => {
     expect(formatElapsed(0)).toBe('0s');
@@ -207,10 +274,13 @@ describe('the mod keeps to its policy (AGENT-POLICY.md)', () => {
       for (const bad of FORBIDDEN) expect(src, `${file} ${bad}`).not.toMatch(bad);
   });
 
-  it('registers one tool, served only for /next', () => {
+  it('registers one tool, served only for /next and /ship', () => {
     expect(TOOL_NAME).toBe('mcp__tada-progress__step');
     const register = read(`${MOD}/hooks/register.tsx`);
     expect(register).toMatch(/'skill\.prompt',\s*\{\s*skill: 'next'\s*\}/);
+    expect(register).toMatch(/'skill\.prompt',\s*\{\s*skill: 'ship'\s*\}/);
+    expect(register.match(/e\.source === 'projectSettings'/g)).toHaveLength(2);
+    expect(register).toMatch(/mayOffer\(/);
     expect(register.match(/\$\.tool\.register\(/g)).toHaveLength(1);
     expect(register).toMatch(/'tool\.offer'/);
   });
@@ -222,6 +292,8 @@ describe('the mod keeps to its policy (AGENT-POLICY.md)', () => {
     const policy = read('docs/security/AGENT-POLICY.md');
     expect(policy).toContain('tada-progress');
     expect(policy).toContain(TOOL_NAME);
+    expect(policy).toMatch(/\/ship/);
+    expect(policy).toMatch(/one developer subagent/i);
   });
 
   it('the types the engine lays in the mod are never committed', () => {

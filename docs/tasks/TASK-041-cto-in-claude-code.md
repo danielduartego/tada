@@ -1,6 +1,6 @@
 # TASK-041: Run the CTO role inside Claude Code
 
-Status: ready
+Status: in-review
 Deploy: none
 Spec: Daniel 2026-12-11: talk to the CTO from the desktop Code tab or the phone (Remote Control), agree on a feature, and have the CTO start the build after his OK, without opening VS Code. Keep the planner and builder separate.
 

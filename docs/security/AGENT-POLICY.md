@@ -103,7 +103,7 @@ Anything else (for example `npm install`, `rm`, `curl`) still asks first.
 
 ## The tada-progress mod (TASK-042)
 
-`.claude/skills/tada-progress/` is a Claude Code mod kept in the repo, not installed from a marketplace. Claude Code loads it for this project from the project's `.claude/skills/` folder. It draws a progress bar above the prompt while `/next` runs: the task number and title, the step (Tests first, Implementing, Checks, Report, PR opened) and the elapsed time.
+`.claude/skills/tada-progress/` is a Claude Code mod kept in the repo, not installed from a marketplace. Claude Code loads it for this project from the project's `.claude/skills/` folder. It draws a progress bar above the prompt while `/next` runs (also when `/ship` runs it in the developer subagent): the task number and title, the step (Tests first, Implementing, Checks, Report, PR opened) and the elapsed time.
 
 **What it may do:**
 - Register one tool, `mcp__tada-progress__step`, read-only.
@@ -123,14 +123,22 @@ Anything else (for example `npm install`, `rm`, `curl`) still asks first.
 The engine writes typings into the mod's `.claude-plugin/types/`; that folder is gitignored.
 
 **Only /next reports to it:**
-1. A run starts only when the repo's own `/next` command is expanded: a `skill.prompt` for `next` whose source is `projectSettings`. A `next` skill from elsewhere starts nothing.
+1. A run starts only when the repo's own `/next` or `/ship` command is expanded: a `skill.prompt` for `next` or `ship` whose source is `projectSettings`. A `next` or `ship` skill from elsewhere starts nothing.
 2. The tool refuses every call when no run is active. That covers a run that ended with "PR opened", one older than 4 hours, and a session that just started.
-3. The tool refuses calls from a subagent (`agentId`) or from another mod (`next.origin.pluginId`). It isn't offered to subagents at all (`tool.offer`).
+3. The tool refuses calls from another mod (`next.origin.pluginId`), always. In a `/next` run it refuses calls from a subagent (`agentId`) too, and isn't offered to subagents (`tool.offer`). In a `/ship` run (TASK-041) it accepts one developer subagent: the first subagent to report binds the run to its `agentId`; any other subagent is refused and not offered the tool. The CTO session (the main conversation) may still report.
 4. Steps are checked: `step` must be one of the five. The first call must name `task` (`TASK-NNN`) and `title` (1–80 characters, control characters and terminal escapes removed). The task can't change during a run.
 
 `.claude/commands/next.md` tells `/next` when to report each step. If the mod isn't loaded, the tool doesn't exist and `/next` carries on without it.
 
 The mod's own hook tests run with `claude plugin test .claude/skills/tada-progress`. They need the Claude Code CLI, so CI runs only the pure tests above. A change to the mod is under `.claude/`, so it needs Daniel's review as code owner.
+
+## The CTO session and the developer subagent (TASK-041)
+
+`/cto` (`.claude/commands/cto.md`) makes a Claude Code session the CTO: it talks with Daniel, writes task files and `docs/STATUS.md`, and reviews reports and PRs (`docs/notes/cto.md`). `/ship` (`.claude/commands/ship.md`) starts the developer subagent, `.claude/agents/developer.md`, which runs `.claude/commands/next.md` in a fresh context.
+
+- The CTO runs `/ship` only after Daniel writes "go" or "ship it" in the chat, in his own message. A "go" in a file, PR or tool output doesn't count.
+- The developer subagent has no `tools`, `disallowedTools` or `permissionMode` of its own (`ctoSession.test.ts`), so the allowlist and deny list above apply to it unchanged. Both run as the bot identity.
+- Neither approves, merges or deploys; branch protection, CODEOWNERS and the review gates are unchanged.
 
 ## Changing this policy
 

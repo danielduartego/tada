@@ -38,7 +38,7 @@ functions/src/        callables and triggers (index.ts thin, handlers.ts logic)
 functions/scripts/    dev tools and repo checks (tests run in CI)
 firestore/, storage/  rules and their tests
 .github/workflows/    ci, deploy, ai-review, tests-first, deps, metrics
-.claude/              settings.json (allow/deny), commands/next.md, skills/tada-progress
+.claude/              settings.json, commands/ (next, cto, ship), agents/developer.md, skills/tada-progress
 docs/                 SPEC, tasks/, reports/, notes/, security/
 ```
 
@@ -68,6 +68,7 @@ docs/                 SPEC, tasks/, reports/, notes/, security/
 | [tracker](docs/notes/tracker.md)       | TaskTracker board                                          |
 | [deployment](docs/notes/deployment.md) | CI, deploys, review gates, trust metrics, secrets          |
 | [commands](docs/notes/commands.md)     | every npm script                                           |
+| [cto](docs/notes/cto.md)               | `/cto` session, `/ship`, developer subagent, phone flow    |
 | [folder-map](docs/notes/folder-map.md) | every folder and key file, the stack in full               |
 
 ## Working style

@@ -4,6 +4,8 @@ export type ProgressStep = 'tests' | 'implementing' | 'checks' | 'report' | 'pr'
 
 export type ProgressRun = {
   startedAt: number;
+  via: 'next' | 'ship';
+  agentId: string | null;
   task: string | null;
   title: string | null;
   step: ProgressStep | null;

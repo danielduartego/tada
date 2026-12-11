@@ -56,6 +56,8 @@ scripts/setup-github-deploy.sh  one-time WIF + deploy service account setup (Dan
 scripts/protect-main.sh    branch protection on main (Daniel runs it; the bot can't)
 .github/workflows/tests-first.yml  PR check: the first commit's tests fail there and pass at the head (functions/scripts/testsFirst.ts pure, testsFirstRun.ts runner)
 .claude/settings.json      the agent's allow/deny lists; docs/security/AGENT-POLICY.md explains each rule (agentPolicy.test.ts keeps them in sync)
+.claude/commands/          next.md (the developer's flow), cto.md (CTO session), ship.md (runs the developer subagent after Daniel's go); docs/notes/cto.md
+.claude/agents/developer.md  the developer subagent: /next in a fresh context, same allowlist
 functions/scripts/deployTargets.ts  changed paths → deploy targets (pure, tested); deployPlan.ts is its CLI for the workflow
 ```
 
