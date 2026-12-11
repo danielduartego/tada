@@ -101,6 +101,37 @@ Anything else (for example `npm install`, `rm`, `curl`) still asks first.
 | `Bash(cat *firebase-tools.json*)` | Firebase CLI tokens, for the shell |
 | `Bash(cat *.ssh*)` | SSH keys, for the shell |
 
+## The tada-progress mod (TASK-041)
+
+`.claude/skills/tada-progress/` is a Claude Code mod kept in the repo, not installed from a marketplace. Claude Code loads it for this project from the project's `.claude/skills/` folder. It draws a progress bar above the prompt while `/next` runs: the task number and title, the step (Tests first, Implementing, Checks, Report, PR opened) and the elapsed time.
+
+**What it may do:**
+- Register one tool, `mcp__tada-progress__step`, read-only.
+- Keep the current run in the session's state.
+- Read the clock.
+- Draw the bar.
+
+**What it never does** (enforced by `functions/scripts/tadaProgress.test.ts`, which scans its code in CI):
+- no network (`$.network`, `fetch`, `WebSocket`);
+- no shell or processes (`$.process`);
+- no files (`$.fs`), so it reads nothing outside the repo, or inside it;
+- no models, MCP servers, agents or other tools (`$.model`, `$.mcp`, `$.agent`, `$.tool.call`);
+- no prompts of its own (`$.prompt.submit`);
+- no `engine.create` hook, so it can't add to or take from what other mods see;
+- no dynamic `import()`.
+
+The engine writes typings into the mod's `.claude-plugin/types/`; that folder is gitignored.
+
+**Only /next reports to it:**
+1. A run starts only when the repo's own `/next` command is expanded: a `skill.prompt` for `next` whose source is `projectSettings`. A `next` skill from elsewhere starts nothing.
+2. The tool refuses every call when no run is active. That covers a run that ended with "PR opened", one older than 4 hours, and a session that just started.
+3. The tool refuses calls from a subagent (`agentId`) or from another mod (`next.origin.pluginId`). It isn't offered to subagents at all (`tool.offer`).
+4. Steps are checked: `step` must be one of the five. The first call must name `task` (`TASK-NNN`) and `title` (1–80 characters, control characters and terminal escapes removed). The task can't change during a run.
+
+`.claude/commands/next.md` tells `/next` when to report each step. If the mod isn't loaded, the tool doesn't exist and `/next` carries on without it.
+
+The mod's own hook tests run with `claude plugin test .claude/skills/tada-progress`. They need the Claude Code CLI, so CI runs only the pure tests above. A change to the mod is under `.claude/`, so it needs Daniel's review as code owner.
+
 ## Changing this policy
 
 Only through a PR that Daniel reviews. Add the rule to `.claude/settings.json` and a row here; `agentPolicy.test.ts` fails if a rule has no row.

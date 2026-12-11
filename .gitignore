@@ -46,3 +46,5 @@ docs/TV.txt
 
 # Claude Code local settings (bot token): never commit
 .claude/settings.local.json
+# Typings Claude Code lays into the tada-progress mod at every load (TASK-041)
+.claude/skills/tada-progress/.claude-plugin/types/
