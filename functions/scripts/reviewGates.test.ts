@@ -204,3 +204,56 @@ describe('a cheaper AI review (TASK-040)', () => {
     expect(text).toMatch(/num_turns, total_cost_usd, duration_ms, usage/);
   });
 });
+
+describe('the review fits its turns (TASK-043)', () => {
+  const wf = () => read('.github/workflows/ai-review.yml');
+
+  it('asks for one summary comment and at most 5 inline comments', () => {
+    expect(wf()).toMatch(/one summary comment/i);
+    expect(wf()).toMatch(/at most 5 inline comments/i);
+  });
+
+  it('a review over the turn cap that posted ends green: the check step decides, not the reviewer', () => {
+    const text = wf();
+    const review = text.slice(text.indexOf('id: claude'), text.indexOf('claude_args:'));
+    expect(review).toContain('continue-on-error: true');
+    const check = text.slice(text.indexOf('name: Did the review post anything?'));
+    expect(check).toContain('--outcome "${{ steps.claude.outcome }}"');
+    expect(check).toContain('--max-turns "${{ steps.plan.outputs.max_turns }}"');
+    expect(check).toContain('--execution-file');
+  });
+});
+
+describe('labels never cancel or fake a required check (TASK-043)', () => {
+  for (const [file, check, label] of [
+    ['.github/workflows/tests-first.yml', 'tests-first', 'no-tests'],
+    ['.github/workflows/deps.yml', 'deps', 'deps-approved'],
+  ] as const) {
+    const wf = () => read(file);
+    const other = `(github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != '${label}'`;
+
+    it(`${check}: never cancels a run in progress`, () => {
+      expect(wf()).toContain('cancel-in-progress: false');
+      expect(wf()).not.toContain('cancel-in-progress: true');
+    });
+
+    it(`${check}: a label other than ${label} gets its own group, so it cancels nothing`, () => {
+      const group = /group: (.+)/.exec(wf())?.[1] ?? '';
+      expect(group).toContain(`(${other}) && github.run_id`);
+    });
+
+    it(`${check}: runs the gate only for ${label}; other labels skip under another check name`, () => {
+      // A skipped job reports success: it must never be named like the required check.
+      expect(wf()).toContain(
+        `name: \${{ (${other}) && '${check} (other label, ignored)' || '${check}' }}`,
+      );
+      expect(wf()).toContain(`if: \${{ !(${other}) }}`);
+    });
+  }
+
+  it('deps-comment skips a skipped deps run (it has no artifact)', () => {
+    expect(read('.github/workflows/deps-comment.yml')).toContain(
+      "github.event.workflow_run.conclusion != 'skipped'",
+    );
+  });
+});

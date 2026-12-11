@@ -12,13 +12,18 @@ permissions:
   contents: read
   issues: read # who added deps-approved
 
+# TASK-043: only the deps-approved label matters here. Any other label (`ai-authored` at open) runs
+# in its own group and skips under another check name: a skipped job reports success, and a
+# cancelled one blocks the merge, so neither may land on the required `deps` check. The
+# real runs never cancel each other in progress.
 concurrency:
-  group: deps-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: deps-${{ github.event.pull_request.number }}-${{ ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'deps-approved') && github.run_id || 'gate' }}
+  cancel-in-progress: false
 
 jobs:
   deps:
-    name: deps
+    name: ${{ ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'deps-approved') && 'deps (other label, ignored)' || 'deps' }}
+    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'deps-approved') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

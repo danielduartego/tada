@@ -13,13 +13,18 @@ permissions:
   issues: read # who added the no-tests label
   pull-requests: read
 
+# TASK-043: only the no-tests label matters here. Any other label (`ai-authored` at open) runs
+# in its own group and skips under another check name: a skipped job reports success, and a
+# cancelled one blocks the merge, so neither may land on the required `tests-first` check. The
+# real runs never cancel each other in progress.
 concurrency:
-  group: tests-first-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: tests-first-${{ github.event.pull_request.number }}-${{ ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'no-tests') && github.run_id || 'gate' }}
+  cancel-in-progress: false
 
 jobs:
   tests-first:
-    name: tests-first
+    name: ${{ ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'no-tests') && 'tests-first (other label, ignored)' || 'tests-first' }}
+    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'no-tests') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
