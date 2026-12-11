@@ -70,8 +70,9 @@ describe('second-model review', () => {
 
   it("runs on PRs with Daniel's subscription token and another model than the author's", () => {
     expect(wf()).toContain('claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}');
-    expect(wf()).toMatch(/--model claude-sonnet-/);
-    expect(wf()).not.toMatch(/--model claude-opus-/);
+    // The model comes from the plan (reviewPlan.ts: Haiku or Sonnet, tested there), never Opus.
+    expect(wf()).toContain('--model ${{ steps.plan.outputs.model }}');
+    expect(wf()).not.toMatch(/claude-opus-/);
   });
 
   it('comments only: it can never approve, request changes, push or merge', () => {
@@ -79,6 +80,8 @@ describe('second-model review', () => {
     expect(tools).toContain('mcp__github_inline_comment__create_inline_comment');
     expect(tools).toContain('Bash(gh pr comment:*)');
     expect(tools).not.toMatch(/gh pr review|gh pr merge|git push|Edit|Write/);
+    // TASK-040: the diff and the files it touches, no repo-wide search.
+    expect(tools).not.toMatch(/\bGrep\b|\bGlob\b/);
     expect(wf()).toMatch(/contents: read/);
   });
 
@@ -165,5 +168,39 @@ describe('trust metrics job (TASK-033)', () => {
 
   it('never opens a weekly PR: the report is refreshed in task PRs only (TASK-034)', () => {
     expect(wf()).not.toMatch(/gh pr create|create-pull-request/);
+  });
+});
+
+describe('a cheaper AI review (TASK-040)', () => {
+  const wf = () => read('.github/workflows/ai-review.yml');
+
+  it('plans first: docs-only PRs skip the reviewer, the model fits the size, 6 turns at most', () => {
+    const text = wf();
+    const plan = text.indexOf('id: plan');
+    const review = text.indexOf('id: claude');
+    expect(plan).toBeGreaterThan(-1);
+    expect(review).toBeGreaterThan(plan);
+    expect(text).toContain('gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json files');
+    expect(text).toContain('node --experimental-strip-types functions/scripts/reviewPlan.ts');
+    expect(text).toContain('--max-turns ${{ steps.plan.outputs.max_turns }}');
+    // The reviewer and the "did it post" check run only when the plan says review.
+    const reviewStep = text.slice(text.lastIndexOf('- ', review), text.indexOf('uses:', review));
+    expect(reviewStep).toContain("if: steps.plan.outputs.review == 'true'");
+    const posted = text.slice(
+      text.lastIndexOf('- name:', text.indexOf('reviewPosted.ts')),
+      text.indexOf('reviewPosted.ts'),
+    );
+    expect(posted).toContain("steps.plan.outputs.review == 'true'");
+  });
+
+  it('asks only for the diff, the files it touches and the task', () => {
+    expect(wf()).toMatch(/only the diff/i);
+    expect(wf()).not.toContain('Read CLAUDE.md first');
+  });
+
+  it('prints the review usage (turns, cost, tokens), never the transcript', () => {
+    const text = wf();
+    expect(text).toContain('name: Review usage');
+    expect(text).toMatch(/num_turns, total_cost_usd, duration_ms, usage/);
   });
 });
