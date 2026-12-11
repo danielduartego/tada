@@ -224,36 +224,59 @@ describe('the review fits its turns (TASK-043)', () => {
   });
 });
 
-describe('labels never cancel or fake a required check (TASK-043)', () => {
-  for (const [file, check, label] of [
-    ['.github/workflows/tests-first.yml', 'tests-first', 'no-tests'],
-    ['.github/workflows/deps.yml', 'deps', 'deps-approved'],
+describe('any label runs the full gate under its real name (TASK-044)', () => {
+  // The merge box counts only the latest run of each workflow for the head commit. A skipped
+  // run under another name (TASK-043) hid the passing one on PR #30: every run is a real one.
+  for (const [file, check] of [
+    ['.github/workflows/tests-first.yml', 'tests-first'],
+    ['.github/workflows/deps.yml', 'deps'],
   ] as const) {
     const wf = () => read(file);
-    const other = `(github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != '${label}'`;
+    const job = () => wf().slice(wf().indexOf('jobs:'));
 
-    it(`${check}: never cancels a run in progress`, () => {
+    it(`${check}: every run joins the one gate group and never cancels a run in progress`, () => {
+      expect(wf()).toContain(`group: ${check}-\${{ github.event.pull_request.number }}-gate`);
       expect(wf()).toContain('cancel-in-progress: false');
       expect(wf()).not.toContain('cancel-in-progress: true');
+      expect(wf()).not.toContain('github.run_id');
     });
 
-    it(`${check}: a label other than ${label} gets its own group, so it cancels nothing`, () => {
-      const group = /group: (.+)/.exec(wf())?.[1] ?? '';
-      expect(group).toContain(`(${other}) && github.run_id`);
+    it(`${check}: the job is named ${check} and is never skipped for a label`, () => {
+      expect(job()).toContain(`name: ${check}\n`);
+      expect(wf()).not.toContain('other label, ignored');
+      expect(job()).not.toMatch(/^ {4}if:/m);
     });
 
-    it(`${check}: runs the gate only for ${label}; other labels skip under another check name`, () => {
-      // A skipped job reports success: it must never be named like the required check.
-      expect(wf()).toContain(
-        `name: \${{ (${other}) && '${check} (other label, ignored)' || '${check}' }}`,
-      );
-      expect(wf()).toContain(`if: \${{ !(${other}) }}`);
+    it(`${check}: no check is named with a \${{ }} expression`, () => {
+      for (const line of wf()
+        .split('\n')
+        .filter((l) => /^\s*name:/.test(l)))
+        expect(line).not.toContain('${{');
     });
   }
 
-  it('deps-comment skips a skipped deps run (it has no artifact)', () => {
-    expect(read('.github/workflows/deps-comment.yml')).toContain(
-      "github.event.workflow_run.conclusion != 'skipped'",
-    );
+  describe('deps-comment posts once per real result', () => {
+    const wf = () => read('.github/workflows/deps-comment.yml');
+
+    it('runs only for a deps run that finished with a result (a cancelled one has no artifact)', () => {
+      expect(wf()).toContain("github.event.workflow_run.conclusion == 'success'");
+      expect(wf()).toContain("github.event.workflow_run.conclusion == 'failure'");
+    });
+
+    it('two runs for the same PR never comment at the same time', () => {
+      expect(wf()).toMatch(
+        /concurrency:\s+group: deps-comment-\$\{\{ github\.event\.workflow_run\.head_branch \}\}/,
+      );
+      expect(wf()).toContain('cancel-in-progress: false');
+    });
+
+    it('updates its one comment, and leaves it alone when the result is the same', () => {
+      const text = wf();
+      expect(text).toContain('startswith("<!-- deps-gate -->")');
+      expect(text).toContain('--method PATCH');
+      expect(text).toContain('Unchanged');
+      // The unchanged check comes before any write.
+      expect(text.indexOf('Unchanged')).toBeLessThan(text.indexOf('--method PATCH'));
+    });
   });
 });

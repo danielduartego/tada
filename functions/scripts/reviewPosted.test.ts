@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { REVIEW_MISSING, lastResult, reviewPosted, reviewVerdict } from './reviewPosted';
+import {
+  REVIEW_MISSING,
+  lastResult,
+  parseMaxTurns,
+  reviewPosted,
+  reviewVerdict,
+} from './reviewPosted';
 
 // TASK-038: the ai-review job fails when the reviewer posted nothing on the PR.
 describe('did the AI review post anything?', () => {
@@ -107,6 +113,34 @@ describe('the review verdict', () => {
       );
   });
 
+  it('posted, a success over the cap, but the execution file shows another error is review-failed (TASK-044)', () => {
+    for (const result of [
+      { subtype: 'success', num_turns: 12, is_error: true },
+      { subtype: 'success', num_turns: 12, errors: ['API Error: 529 overloaded'] },
+    ])
+      expect(reviewVerdict({ posted: true, outcome: 'failure', result, maxTurns: 10 })).toBe(
+        'review-failed',
+      );
+    // A clean success over the cap is still only the turn cap.
+    expect(
+      reviewVerdict({
+        posted: true,
+        outcome: 'failure',
+        result: { subtype: 'success', num_turns: 12, is_error: false, errors: [] },
+        maxTurns: 10,
+      }),
+    ).toBe('turn-cap');
+  });
+
+  it('an empty or unreadable --max-turns is no cap, never 0 (TASK-044)', () => {
+    expect(parseMaxTurns(undefined)).toBe(Infinity);
+    expect(parseMaxTurns('')).toBe(Infinity);
+    expect(parseMaxTurns('  ')).toBe(Infinity);
+    expect(parseMaxTurns('abc')).toBe(Infinity);
+    expect(parseMaxTurns('0')).toBe(Infinity);
+    expect(parseMaxTurns('14')).toBe(14);
+  });
+
   it("reads the last result from the action's execution file", () => {
     expect(
       lastResult([
@@ -131,14 +165,14 @@ describe('the CLI the workflow runs (TASK-043)', () => {
     posted: boolean;
     outcome?: string;
     execution?: unknown;
-    maxTurns?: number;
+    maxTurns?: number | string;
   }) => {
     const dir = mkdtempSync(join(tmpdir(), 'review-posted-'));
     writeFileSync(join(dir, 'comments.json'), JSON.stringify([opts.posted ? [fresh] : []]));
     writeFileSync(join(dir, 'inline.json'), JSON.stringify([[]]));
     const args = [join(dir, 'comments.json'), join(dir, 'inline.json'), since];
     if (opts.outcome) args.push('--outcome', opts.outcome);
-    if (opts.maxTurns) args.push('--max-turns', String(opts.maxTurns));
+    if (opts.maxTurns !== undefined) args.push('--max-turns', String(opts.maxTurns));
     if (opts.execution !== undefined) {
       writeFileSync(join(dir, 'execution.json'), JSON.stringify(opts.execution));
       args.push('--execution-file', join(dir, 'execution.json'));
@@ -184,6 +218,17 @@ describe('the CLI the workflow runs (TASK-043)', () => {
       outcome: 'failure',
       maxTurns: 10,
       execution: [{ type: 'result', subtype: 'error_during_execution', num_turns: 3 }],
+    });
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('::error title=review-failed::');
+  });
+
+  it('--max-turns "" is no cap: a failed step after 9 turns is review-failed, not turn-cap (TASK-044)', () => {
+    const r = run({
+      posted: true,
+      outcome: 'failure',
+      maxTurns: '',
+      execution: [{ type: 'result', subtype: 'success', num_turns: 9 }],
     });
     expect(r.code).toBe(1);
     expect(r.out).toContain('::error title=review-failed::');

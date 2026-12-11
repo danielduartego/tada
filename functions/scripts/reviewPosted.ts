@@ -44,6 +44,10 @@ export function reviewPosted(input: {
 export interface ReviewResult {
   subtype?: string;
   num_turns?: number;
+  /** Set on a `success` result that still ended in an error (an API error, TASK-044). */
+  is_error?: boolean;
+  /** Error messages the run reported. */
+  errors?: readonly string[];
 }
 
 export type ReviewVerdict = 'ok' | 'turn-cap' | typeof REVIEW_MISSING | 'review-failed';
@@ -58,11 +62,30 @@ export function lastResult(execution: unknown): ReviewResult | null {
   return results.at(-1) ?? null;
 }
 
-/** Only the turn cap went wrong: a finished or out-of-turns result past the cap. */
+/** A success result that shows another error: `is_error`, or error messages (TASK-044). */
+const otherError = (r: ReviewResult): boolean =>
+  r.is_error === true || (Array.isArray(r.errors) && r.errors.length > 0);
+
+/**
+ * Only the turn cap went wrong: out of turns, or a clean success result past the cap. A
+ * success past the cap that also shows another error is not only the turn cap.
+ */
 const onlyTurnCap = (r: ReviewResult | null, maxTurns: number): boolean =>
   r !== null &&
   (r.subtype === 'error_max_turns' ||
-    (r.subtype === 'success' && typeof r.num_turns === 'number' && r.num_turns > maxTurns));
+    (r.subtype === 'success' &&
+      typeof r.num_turns === 'number' &&
+      r.num_turns > maxTurns &&
+      !otherError(r)));
+
+/**
+ * The `--max-turns` value: a positive number, or no cap (`Infinity`) when it is missing, empty
+ * (the plan printed no cap) or unreadable. Never 0 (TASK-044: `Number("")` is 0).
+ */
+export function parseMaxTurns(value: string | undefined): number {
+  const n = Number(value?.trim() || NaN);
+  return Number.isFinite(n) && n > 0 ? n : Infinity;
+}
 
 /**
  * Nothing posted is always `review-missing` (TASK-038). Posted and the reviewer step passed is
@@ -103,7 +126,7 @@ function main() {
       result = null;
     }
   }
-  const maxTurns = Number(flag(rest, '--max-turns') ?? Infinity);
+  const maxTurns = parseMaxTurns(flag(rest, '--max-turns'));
   const verdict = reviewVerdict({
     posted,
     outcome: flag(rest, '--outcome') ?? '',

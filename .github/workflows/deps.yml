@@ -12,18 +12,17 @@ permissions:
   contents: read
   issues: read # who added deps-approved
 
-# TASK-043: only the deps-approved label matters here. Any other label (`ai-authored` at open) runs
-# in its own group and skips under another check name: a skipped job reports success, and a
-# cancelled one blocks the merge, so neither may land on the required `deps` check. The
-# real runs never cancel each other in progress.
+# TASK-044: every run, a label's included, runs the full gate under the real `deps` name in
+# one group per PR. The merge box counts only the latest run per workflow for the head commit,
+# so a skipped run (TASK-043) hid the passing one. A run in progress is never cancelled; an
+# extra label run costs a minute and gives the same result.
 concurrency:
-  group: deps-${{ github.event.pull_request.number }}-${{ ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'deps-approved') && github.run_id || 'gate' }}
+  group: deps-${{ github.event.pull_request.number }}-gate
   cancel-in-progress: false
 
 jobs:
   deps:
-    name: ${{ ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'deps-approved') && 'deps (other label, ignored)' || 'deps' }}
-    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'deps-approved') }}
+    name: deps
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

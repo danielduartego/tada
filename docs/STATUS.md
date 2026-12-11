@@ -2,6 +2,10 @@
 
 Maintained by the CTO. Latest first.
 
+- 2026-12-11: PR #30 approved but blocked: `tests-first` and `deps` showed "Expected". The merge box counts only the latest run per workflow, and TASK-043's skipped other-label run (`ai-authored` at open) hid the passing ones. CTO re-ran the two passing runs at Daniel's OK. TASK-044 opened: any label runs the full gate under its real name, plus #30's review nits.
+
+- 2026-12-11: TASK-043 in review (PR #30): caps 10 Haiku / 14 Sonnet, one summary + at most 5 inline comments, posted-but-over-cap ends green with a `turn-cap` warning, labels other than `no-tests`/`deps-approved` skip under a different check name with `cancel-in-progress: false`. All checks green; ai-review green on Sonnet in 6 of 14 turns, $0.16 (item 5). CTO review OK, Done-when met; waits on Daniel as code owner (`.github/`). Review's 2 [should]: a pending label run can be replaced in the `gate` group (safe: the later run reads labels from its own event payload); `success` over the cap masks another failure (rare). Nits for a later task: skipped label jobs show the raw `name:` expression as check name; `--max-turns ""` reads as 0; gate tests assert YAML text.
+
 - 2026-12-11: PR #29 (TASK-041) ai-review red: it posted its review (0 blocker, 1 should, 1 nit), then the action failed on 9 turns over the cap of 6 from TASK-040. Not a code problem in #29. TASK-043 opened (caps 10 Haiku / 14 Sonnet, fewer inline comments, posted-but-over-cap ends green with a warning). Merge then blocked: the `ai-authored` label at open started second `tests-first`/`deps` runs that were cancelled, and a cancelled run counts as the required check's result. Fix for now: re-run them; TASK-043 item 4 fixes the workflows.
 
 - 2026-12-11: Daniel wants the CTO inside Claude Code (desktop Code tab or phone via Remote Control), starting builds after his OK. CTO decision: CTO session plus developer subagent (fresh context, same allowlist), /ship only after Daniel's "go". TASK-041 opened after TASK-040.
