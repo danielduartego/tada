@@ -12,13 +12,20 @@ permissions:
   actions: read
   pull-requests: write
 
+# TASK-044: a label run repeats the gate, so two deps runs can finish close together. One
+# comment job per branch at a time, and none cancelled: the second sees the first's comment.
+concurrency:
+  group: deps-comment-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
 jobs:
   comment:
     name: Post the dependency gate comment
-    # A skipped deps run (a label the gate doesn't read, TASK-043) has no artifact.
+    # Only a deps run with a result has an artifact (a cancelled or skipped one has none).
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion != 'skipped'
+      (github.event.workflow_run.conclusion == 'success' ||
+        github.event.workflow_run.conclusion == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -39,6 +46,11 @@ jobs:
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" --paginate \
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- deps-gate -->"))) | .id' | head -1)
           if [ -n "$id" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" --jq .body > old.md
+            if [ "$(cat old.md)" = "$(cat body.md)" ]; then
+              echo "Unchanged: the comment on #$pr already shows this result"
+              exit 0
+            fi
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@body.md > /dev/null
           else
             gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$pr/comments" -F body=@body.md > /dev/null

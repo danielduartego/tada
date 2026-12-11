@@ -13,18 +13,17 @@ permissions:
   issues: read # who added the no-tests label
   pull-requests: read
 
-# TASK-043: only the no-tests label matters here. Any other label (`ai-authored` at open) runs
-# in its own group and skips under another check name: a skipped job reports success, and a
-# cancelled one blocks the merge, so neither may land on the required `tests-first` check. The
-# real runs never cancel each other in progress.
+# TASK-044: every run, a label's included, runs the full gate under the real `tests-first` name in
+# one group per PR. The merge box counts only the latest run per workflow for the head commit,
+# so a skipped run (TASK-043) hid the passing one. A run in progress is never cancelled; an
+# extra label run costs a minute and gives the same result.
 concurrency:
-  group: tests-first-${{ github.event.pull_request.number }}-${{ ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'no-tests') && github.run_id || 'gate' }}
+  group: tests-first-${{ github.event.pull_request.number }}-gate
   cancel-in-progress: false
 
 jobs:
   tests-first:
-    name: ${{ ((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'no-tests') && 'tests-first (other label, ignored)' || 'tests-first' }}
-    if: ${{ !((github.event.action == 'labeled' || github.event.action == 'unlabeled') && github.event.label.name != 'no-tests') }}
+    name: tests-first
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
