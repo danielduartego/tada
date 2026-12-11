@@ -2,6 +2,8 @@
 
 Maintained by the CTO. Latest first.
 
+- 2026-12-11: PR #29 (TASK-041) ai-review red: it posted its review (0 blocker, 1 should, 1 nit), then the action failed on 9 turns over the cap of 6 from TASK-040. Not a code problem in #29. TASK-043 opened (caps 10 Haiku / 14 Sonnet, fewer inline comments, posted-but-over-cap ends green with a warning). Merge then blocked: the `ai-authored` label at open started second `tests-first`/`deps` runs that were cancelled, and a cancelled run counts as the required check's result. Fix for now: re-run them; TASK-043 item 4 fixes the workflows.
+
 - 2026-12-11: Daniel wants the CTO inside Claude Code (desktop Code tab or phone via Remote Control), starting builds after his OK. CTO decision: CTO session plus developer subagent (fresh context, same allowlist), /ship only after Daniel's "go". TASK-041 opened after TASK-040.
 
 - 2026-12-11: Daniel: token use is high. CTO: biggest costs are the very long CTO chat, CLAUDE.md at 50 KB loaded every Claude Code turn, and the Sonnet AI review with no turn cap on every PR. TASK-040 opened (CLAUDE.md under 8 KB with topic notes, lean /next, cheaper AI review).
