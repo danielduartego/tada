@@ -1,6 +1,6 @@
 # TASK-044: Label runs hide the required checks
 
-Status: in-progress
+Status: in-review
 Deploy: none
 Spec: docs/notes/deployment.md. On PR #30 (TASK-043), `tests-first` and `deps` both passed, but the merge box showed them as "Expected — Waiting for status" and merging was blocked. The `ai-authored` label at open started a second run of each workflow, which TASK-043 skips under another name (`tests-first (other label, ignored)`). The merge box counts only the latest run of each workflow for the head commit, so the skipped run hid the passing one. Re-running the passing runs was the workaround.
 
