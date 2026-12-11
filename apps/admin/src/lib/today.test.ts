@@ -69,6 +69,9 @@ describe('weatherSentence', () => {
     morningLow: 9,
     rainChance: 70,
     code: 53,
+    nowCode: 53,
+    isDay: true,
+    precip: 'rain',
   };
 
   it('matches the artboard for two kids dressed the same', () => {
@@ -81,15 +84,24 @@ describe('weatherSentence', () => {
   });
 
   it('names each kid when they differ, and stops at the weather when nothing extra is needed', () => {
-    const cold = { ...drizzle, rainChance: 0, code: 3, morningLow: 2, temp: 2 };
+    const cold = { ...drizzle, rainChance: 0, code: 3, nowCode: 3, morningLow: 2, temp: 2 };
     expect(
       weatherSentence(cold, [
         { name: 'Theo', age: 3 },
         { name: 'Ava', age: 5 },
       ]),
     ).toBe('2° and cloudy. Warm coat, hat and mittens for Theo. Warm coat and hat for Ava.');
-    const nice = { ...drizzle, rainChance: 0, code: 0, morningLow: 12, temp: 18 };
+    const nice = { ...drizzle, rainChance: 0, code: 0, nowCode: 0, morningLow: 12, temp: 18 };
     expect(weatherSentence(nice, [{ name: 'Ava', age: 5 }])).toBe('18° and sunny.');
+  });
+
+  it('says the sky now, not the day: clear at night, snowy when the day is only cloudy (TASK-039)', () => {
+    const night = { ...drizzle, rainChance: 0, code: 3, nowCode: 0, isDay: false, morningLow: 12 };
+    expect(weatherSentence({ ...night, temp: 12 }, [{ name: 'Ava', age: 5 }])).toBe(
+      '12° and clear.',
+    );
+    const snowingNow = { ...night, nowCode: 73, isDay: true, temp: 12 };
+    expect(weatherSentence(snowingNow, [])).toBe('12° and snowy.');
   });
 
   it('lists words with "and"', () => {

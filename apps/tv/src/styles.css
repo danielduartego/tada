@@ -542,6 +542,12 @@ p {
   flex-direction: column;
   max-width: 330px;
 }
+.weather-text .sub.wrap {
+  white-space: normal;
+}
+.weather-text .sub.updated {
+  font-size: 20px;
+}
 .weather-text .temp {
   font-family: var(--font-display);
   font-size: 60px;

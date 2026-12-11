@@ -203,7 +203,10 @@ export function Today({ familyId, family, kids, tasks }: FamilyData) {
         )}
         <section className="weather">
           <span className="well sm">
-            <Icon name={forecast ? weatherIcon(forecast.code) : 'cloud'} size={24} />
+            <Icon
+              name={forecast ? weatherIcon(forecast.nowCode, forecast.isDay) : 'cloud'}
+              size={24}
+            />
           </span>
           {!family.location ? (
             <span>
