@@ -5,8 +5,9 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_TURNS,
+  HAIKU_MAX_TURNS,
   MODELS,
+  SONNET_MAX_TURNS,
   SMALL_PR_LINES,
   isDocsOnly,
   planReview,
@@ -52,6 +53,7 @@ describe('planReview (TASK-040)', () => {
       review: false,
       model: null,
       codeLines: 0,
+      maxTurns: null,
       reason: 'docs, markdown and images only',
     });
   });
@@ -73,10 +75,18 @@ describe('planReview (TASK-040)', () => {
     expect(planReview([])).toMatchObject({ review: true, model: MODELS.large });
   });
 
-  it('never uses the author model (Opus), and caps the turns at 6', () => {
+  it('never uses the author model (Opus)', () => {
     expect(MODELS.small).toMatch(/^claude-haiku-/);
     expect(MODELS.large).toMatch(/^claude-sonnet-/);
-    expect(MAX_TURNS).toBe(6);
+  });
+
+  it('caps the turns at 10 for Haiku and 14 for Sonnet (TASK-043)', () => {
+    expect(HAIKU_MAX_TURNS).toBe(10);
+    expect(SONNET_MAX_TURNS).toBe(14);
+    expect(planReview([f('apps/tv/src/a.ts', 20)]).maxTurns).toBe(10);
+    expect(planReview([f('apps/tv/src/a.ts', 200)]).maxTurns).toBe(14);
+    expect(planReview([])).toMatchObject({ model: MODELS.large, maxTurns: 14 });
+    expect(planReview([f('docs/a.md')]).maxTurns).toBeNull();
   });
 });
 
@@ -93,11 +103,14 @@ describe('the CLI the workflow runs', () => {
     );
   };
 
-  it('prints GITHUB_OUTPUT lines', () => {
+  it('prints GITHUB_OUTPUT lines, with the turn cap of the chosen model (TASK-043)', () => {
     expect(run([f('apps/tv/src/a.ts', 20)])).toBe(
-      `review=true\nmodel=${MODELS.small}\nmax_turns=6\ncode_lines=20\n`,
+      `review=true\nmodel=${MODELS.small}\nmax_turns=10\ncode_lines=20\n`,
     );
-    expect(run([f('docs/a.md')])).toBe('review=false\nmodel=\nmax_turns=6\ncode_lines=0\n');
+    expect(run([f('apps/tv/src/a.ts', 200)])).toBe(
+      `review=true\nmodel=${MODELS.large}\nmax_turns=14\ncode_lines=200\n`,
+    );
+    expect(run([f('docs/a.md')])).toBe('review=false\nmodel=\nmax_turns=\ncode_lines=0\n');
     expect(run([f('docs/a.md')], '--on-demand')).toContain('review=true');
   });
 });
