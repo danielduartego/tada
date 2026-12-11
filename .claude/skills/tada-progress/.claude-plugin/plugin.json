@@ -1,0 +1,6 @@
+{
+  "name": "tada-progress",
+  "version": "0.1.0",
+  "description": "A progress bar above the prompt for /next: task, current step and elapsed time (TASK-042)",
+  "types": "./types/index.d.ts"
+}
