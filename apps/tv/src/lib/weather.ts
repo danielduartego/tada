@@ -4,19 +4,28 @@
  */
 import { useEffect, useState } from 'react';
 import {
+  CURRENT_MAX_MS,
   REFRESH_MS,
   STALE_MS,
+  chanceWords,
+  degrees,
   forecastUrl,
+  formatTimeAt,
   parseForecast,
+  weatherIcon,
+  weatherLine,
   weatherModel,
   type Family,
   type Forecast,
+  type WeatherIcon,
 } from '@tada/shared';
 import { getPref, setPref } from './prefs';
 
 export {
+  CURRENT_MAX_MS,
   REFRESH_MS,
   STALE_MS,
+  chanceWords,
   forecastUrl,
   parseForecast,
   weatherModel,
@@ -42,7 +51,8 @@ interface Cached {
   forecast: Forecast;
 }
 
-const CACHE = 'tada.weather';
+/** v2 (TASK-039): forecasts now carry nowCode, isDay and precip. */
+const CACHE = 'tada.weather.v2';
 const locKey = (l: Pick<GeoLocation, 'lat' | 'lon'>) =>
   `${l.lat.toFixed(3)},${l.lon.toFixed(3)},${weatherModel(l) ?? 'best_match'}`;
 
@@ -53,19 +63,23 @@ export interface WeatherState {
   offline: boolean;
 }
 
-/** In `vite dev` only, `?weather=rain|cold|sunny|snow|hot` shows a fixed forecast. */
+/** In `vite dev` only, `?weather=rain|cold|sunny|snow|hot|night` shows a fixed forecast. */
 function devForecast(date: string): Forecast | null {
   if (!import.meta.env.DEV || typeof location === 'undefined') return null;
   const mock = new URLSearchParams(location.search).get('weather');
-  const MOCKS: Record<string, Omit<Forecast, 'date'>> = {
-    rain: { temp: 9, high: 11, low: 6, morningLow: 7, rainChance: 80, code: 63 },
-    cold: { temp: -2, high: 2, low: -6, morningLow: -4, rainChance: 10, code: 3 },
-    sunny: { temp: 18, high: 21, low: 10, morningLow: 12, rainChance: 0, code: 0 },
-    snow: { temp: -3, high: -1, low: -8, morningLow: -6, rainChance: 70, code: 73 },
-    hot: { temp: 26, high: 31, low: 18, morningLow: 19, rainChance: 5, code: 1 },
+  const MOCKS: Record<string, Omit<Forecast, 'date' | 'nowCode' | 'isDay'>> = {
+    rain: { temp: 9, high: 11, low: 6, morningLow: 7, rainChance: 80, code: 63, precip: 'rain' },
+    cold: { temp: -2, high: 2, low: -6, morningLow: -4, rainChance: 10, code: 3, precip: 'mixed' },
+    sunny: { temp: 18, high: 21, low: 10, morningLow: 12, rainChance: 0, code: 0, precip: 'rain' },
+    snow: { temp: -3, high: -1, low: -8, morningLow: -6, rainChance: 70, code: 73, precip: 'snow' },
+    hot: { temp: 26, high: 31, low: 18, morningLow: 19, rainChance: 5, code: 1, precip: 'rain' },
+    night: { temp: -6, high: -2, low: -8, morningLow: -7, rainChance: 45, code: 3, precip: 'snow' },
   };
+  const NIGHT = new Set(['night']);
   const m = mock ? MOCKS[mock] : undefined;
-  return m ? { ...m, date } : null;
+  return m && mock
+    ? { ...m, nowCode: NIGHT.has(mock) ? 0 : m.code, isDay: !NIGHT.has(mock), date }
+    : null;
 }
 
 /**
@@ -118,10 +132,21 @@ export function useWeather(
       }
     };
     void load();
-    const t = setInterval(() => void load(), REFRESH_MS);
+    let last = Date.now();
+    const tick = () => {
+      last = Date.now();
+      void load();
+    };
+    const t = setInterval(tick, REFRESH_MS);
+    // Back on screen after a while (the stick slept, timers paused): fetch again (TASK-039).
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - last >= REFRESH_MS) tick();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
       clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [lat, lon, timeZone, today]);
 
@@ -135,3 +160,40 @@ export function useWeather(
 /** Whether to show "Updated 7:10" under the card. */
 export const showUpdated = (s: WeatherState, now: number): boolean =>
   s.forecast !== null && s.fetchedAt !== null && (s.offline || now - s.fetchedAt > STALE_MS);
+
+export interface WeatherView {
+  icon: WeatherIcon;
+  /** "0°", or null when the forecast is too old to say what it is now. */
+  temp: string | null;
+  line: string;
+  /** "Updated 7:10" when the forecast is stale or the last fetch failed. */
+  updated: string | null;
+}
+
+/**
+ * What the home footer shows (TASK-039): the temperature and the sky now while the forecast
+ * is under 2 hours old; after that only the day ("High 4°, low -2°, rain or snow 33%") and
+ * when it was fetched, so an old forecast never passes for now.
+ */
+export function weatherView(s: WeatherState, now: number, timeZone: string): WeatherView | null {
+  const f = s.forecast;
+  if (!f) return null;
+  const updated =
+    showUpdated(s, now) && s.fetchedAt !== null
+      ? `Updated ${formatTimeAt(s.fetchedAt, timeZone)}`
+      : null;
+  const old = s.fetchedAt !== null && now - s.fetchedAt > CURRENT_MAX_MS;
+  if (old)
+    return {
+      icon: weatherIcon(f.code),
+      temp: null,
+      line: `High ${degrees(f.high)}, low ${degrees(f.low)}, ${chanceWords(f)}`,
+      updated,
+    };
+  return {
+    icon: weatherIcon(f.nowCode, f.isDay),
+    temp: degrees(f.temp),
+    line: weatherLine(f),
+    updated,
+  };
+}

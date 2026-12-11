@@ -1,6 +1,6 @@
 # TASK-039: Weather still wrong (temperature, night, snow wording)
 
-Status: ready
+Status: in-progress
 Deploy: auto
 Spec: Daniel's report 2026-12-11 07:57 (BC): Apple Weather for the family's town showed -6°, partly cloudy, high -2°, low -8°, snow 45%, sunrise 8:35. The TV showed -1°, "Sunny, rain 69%".
 

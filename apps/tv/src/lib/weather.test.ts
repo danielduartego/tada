@@ -308,7 +308,7 @@ describe('the morning of 2026-12-11 (TASK-039)', () => {
 describe('weatherView: never show an old forecast as now (TASK-039)', () => {
   const f = parseForecast(gemNight)!;
   const TZ = 'America/Vancouver';
-  const at7 = Date.parse('2026-12-11T15:00:00Z'); // 7:00 in the town
+  const at7 = Date.parse('2026-12-11T14:00:00Z'); // 7:00 in the town (UTC-7 all year)
   const state = (fetchedAt: number, offline = false): WeatherState => ({
     forecast: f,
     fetchedAt,

@@ -68,7 +68,7 @@ import {
   type Warning,
 } from '@tada/shared';
 import { play, playPrompt, promptFor } from '../lib/sound';
-import { degrees, useWeather, weatherIcon, weatherLine, type WeatherState } from '../lib/weather';
+import { useWeather, weatherView, type WeatherState } from '../lib/weather';
 import { Focusable } from '../nav/Focusable';
 import { ensureFocus, focusDefault, focusElement } from '../nav/useSpatialNav';
 import { Icon } from '../ui/Icon';
@@ -438,7 +438,7 @@ export function Home(props: Props) {
       </main>
 
       <footer className="footbar">
-        <WeatherBit weather={weather} place={family.data?.location ?? null} />
+        <WeatherBit weather={weather} place={family.data?.location ?? null} now={now} tz={tz} />
         <TodayBit events={eventsOn(events, today, tz)} kids={kidList} tz={tz} now={now} />
         <div className="foot-buttons">
           <Focusable className="foot-btn" onClick={() => onScreen('week')}>
@@ -732,24 +732,30 @@ function CartoonPanel({
   );
 }
 
+/** Weather now (TASK-039): the sky from `current` with day/night; never an old forecast as now. */
 function WeatherBit({
   weather,
   place,
+  now,
+  tz,
 }: {
   weather: WeatherState;
   place: { label?: string } | null;
+  now: number;
+  tz: string;
 }) {
-  const f = weather.forecast;
+  const v = weatherView(weather, now, tz);
   return (
     <div className="weather-bit">
       <span className="weather-box" aria-hidden>
-        <Icon name={f ? weatherIcon(f.code) : 'cloud'} size={64} stroke={1.9} />
+        <Icon name={v?.icon ?? 'cloud'} size={64} stroke={1.9} />
       </span>
       <div className="weather-text">
-        {f ? (
+        {v ? (
           <>
-            <span className="temp">{degrees(f.temp)}</span>
-            <span className="sub">{weatherLine(f.code, f.rainChance, f.precip)}</span>
+            {v.temp !== null && <span className="temp">{v.temp}</span>}
+            <span className={v.temp === null ? 'sub wrap' : 'sub'}>{v.line}</span>
+            {v.updated && <span className="sub updated">{v.updated}</span>}
           </>
         ) : (
           <span className="sub">

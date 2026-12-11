@@ -63,14 +63,14 @@ export function listWords(words: readonly string[]): string {
 }
 
 /**
- * "16° and drizzly. Raincoat and boots for both." from today's forecast and each kid's
+ * "16° and drizzly. Raincoat and boots for both." from the weather now (TASK-039) and each kid's
  * clothing (the same rules as the TV's footer).
  */
 export function weatherSentence(
   f: Forecast,
   kids: readonly { name: string; age: number }[],
 ): string {
-  const head = `${degrees(f.temp)} and ${sky(f.code).toLowerCase()}.`;
+  const head = `${degrees(f.temp)} and ${sky(f.nowCode, f.isDay).toLowerCase()}.`;
   if (kids.length === 0) return head;
   const rows = wearRows(kids.map((k) => ({ kid: k, keys: clothingFor(f, k.age) })));
   const parts = rows
