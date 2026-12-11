@@ -1,6 +1,6 @@
 # TASK-040: Token diet for the pipeline
 
-Status: ready
+Status: in-progress
 Deploy: none
 Spec: Daniel: token use went up a lot after the trust pipeline. CTO findings: `CLAUDE.md` is 50 KB (about 12k tokens) and is loaded on every Claude Code turn; the `ai-review` workflow runs Claude Sonnet with no turn limit on every PR, docs-only ones included, on Daniel's subscription.
 
