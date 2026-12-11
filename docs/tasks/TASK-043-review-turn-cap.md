@@ -1,6 +1,6 @@
 # TASK-043: AI review turn cap, cancelled required checks
 
-Status: ready
+Status: in-progress
 Deploy: none
 Spec: PR #29's ai-review posted its review (0 blocker, 1 should, 1 nit) and then failed: "Claude reported a successful result after 9 turns, exceeding the configured maximum of 6". The action counts turns more than we assumed; posting inline comments costs turns too. TASK-040 set `MAX_TURNS = 6`.
 

@@ -14,8 +14,12 @@ import { pathToFileURL } from 'node:url';
 export const MODELS = { small: 'claude-haiku-5-5', large: 'claude-sonnet-5-5' } as const;
 /** Changed lines of code below which a PR is small. */
 export const SMALL_PR_LINES = 150;
-/** The reviewer's turn cap: read the diff and the files it touches, then comment. */
-export const MAX_TURNS = 6;
+/**
+ * The reviewer's turn cap per model (TASK-043): reading the diff, the files it touches and
+ * posting each comment all cost turns; 6 was too few (PR #29 needed 9).
+ */
+export const HAIKU_MAX_TURNS = 10;
+export const SONNET_MAX_TURNS = 14;
 
 export interface PrFile {
   path: string;
@@ -26,6 +30,8 @@ export interface PrFile {
 export interface ReviewPlan {
   review: boolean;
   model: string | null;
+  /** The turn cap for `model`; null when there is no review. */
+  maxTurns: number | null;
   /** Changed lines outside docs, markdown and images. */
   codeLines: number;
   reason: string;
@@ -48,13 +54,26 @@ export function planReview(
   const code = files.filter((f) => !isDocsOnly(f.path));
   const codeLines = code.reduce((n, f) => n + f.additions + f.deletions, 0);
   if (files.length > 0 && code.length === 0 && !onDemand)
-    return { review: false, model: null, codeLines: 0, reason: 'docs, markdown and images only' };
+    return {
+      review: false,
+      model: null,
+      maxTurns: null,
+      codeLines: 0,
+      reason: 'docs, markdown and images only',
+    };
   if (files.length === 0)
-    return { review: true, model: MODELS.large, codeLines, reason: 'no file list' };
+    return {
+      review: true,
+      model: MODELS.large,
+      maxTurns: SONNET_MAX_TURNS,
+      codeLines,
+      reason: 'no file list',
+    };
   const small = codeLines < SMALL_PR_LINES;
   return {
     review: true,
     model: small ? MODELS.small : MODELS.large,
+    maxTurns: small ? HAIKU_MAX_TURNS : SONNET_MAX_TURNS,
     codeLines,
     reason: `${codeLines} changed lines of code`,
   };
@@ -68,7 +87,7 @@ function main() {
     [
       `review=${plan.review}`,
       `model=${plan.model ?? ''}`,
-      `max_turns=${MAX_TURNS}`,
+      `max_turns=${plan.maxTurns ?? ''}`,
       `code_lines=${plan.codeLines}`,
     ].join('\n'),
   );

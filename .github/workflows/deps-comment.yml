@@ -15,7 +15,10 @@ permissions:
 jobs:
   comment:
     name: Post the dependency gate comment
-    if: github.event.workflow_run.event == 'pull_request'
+    # A skipped deps run (a label the gate doesn't read, TASK-043) has no artifact.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
