@@ -4,6 +4,7 @@ import {
   collection,
   collectionGroup,
   doc,
+  documentId,
   limit,
   onSnapshot,
   orderBy,
@@ -13,6 +14,8 @@ import {
 import {
   DEVICES,
   FAMILY_COLLECTIONS,
+  daysCol,
+  type Day,
   type Device,
   type Family,
   type Kid,
@@ -87,6 +90,21 @@ export function useLiveOrdered<T>(path: string, field = 'order'): WithId<T>[] | 
     [path, field],
   );
   return rows?.path === path ? rows.rows : undefined;
+}
+
+/** The family's day docs from `since` (yyyy-mm-dd) on, kept live. undefined while loading. */
+export function useDaysSince(familyId: string, since: string): WithId<Day>[] | undefined {
+  const key = `${familyId}/${since}`;
+  const [rows, setRows] = useState<{ key: string; rows: WithId<Day>[] } | undefined>(undefined);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(db, daysCol(familyId)), where(documentId(), '>=', since)),
+        (s) => setRows({ key, rows: s.docs.map((d) => ({ ...(d.data() as Day), id: d.id })) }),
+      ),
+    [familyId, since, key],
+  );
+  return rows?.key === key ? rows.rows : undefined;
 }
 
 /** What every signed-in page gets from the app shell. */

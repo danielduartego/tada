@@ -1,66 +1,78 @@
 /**
- * Today's cartoon order (TASK-017). The first Watch press of the day saves the shuffled
- * playlist on days/{today} in a transaction, so two TVs pressing at once agree; every later
- * press, reload and TV reuses it. The selection itself is pure, in mix.ts.
+ * Today's cartoon order (TASK-017, a rotation since TASK-045). The first Watch press of the
+ * day saves the playlist on days/{today} in a transaction, so two TVs pressing at once
+ * agree; every later press, reload and TV goes on with what's left of it. The selection
+ * itself is pure, in mix.ts.
  */
-import { doc, getDoc, runTransaction, serverTimestamp, setDoc } from 'firebase/firestore';
-import { addDays, dayDoc } from '@tada/shared';
+import {
+  collection,
+  doc,
+  documentId,
+  getDocs,
+  query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  where,
+} from 'firebase/firestore';
+import { addDays, dayDoc, daysCol } from '@tada/shared';
 import { db } from './firebase';
-import { buildPlaylist, idList, playOrder, type Mix } from './mix';
+import { HISTORY_DAYS, buildPlaylist, idList, playOrder } from './mix';
 
-const playedOn = async (familyId: string, day: string): Promise<string[]> => {
+/** What each earlier day played, oldest day first. */
+async function history(familyId: string, today: string): Promise<string[][]> {
   try {
-    const snap = await getDoc(doc(db, dayDoc(familyId, day)));
-    return idList(snap.data()?.played);
-  } catch {
+    const snap = await getDocs(
+      query(
+        collection(db, daysCol(familyId)),
+        where(documentId(), '>=', addDays(today, -HISTORY_DAYS)),
+        where(documentId(), '<', today),
+      ),
+    );
+    return snap.docs.map((d) => idList(d.data().played));
+  } catch (e) {
+    console.warn('TaDa: cartoon history failed', e);
     return [];
   }
-};
+}
 
-const logFallback = (mix: Mix) => {
-  if (mix.fallback === 'yesterdayOnly')
-    console.info('TaDa: few cartoons left, only leaving out yesterday’s today');
-  else if (mix.fallback === 'all')
-    console.info('TaDa: every cartoon was watched lately, picking from all of them');
-};
+/** Today's doc from the live snapshot, for when the server can't be reached. */
+export interface CachedDay {
+  playlist: readonly string[] | undefined;
+  played: readonly string[] | undefined;
+}
 
-/**
- * The video ids to play this session, in order. `cached` is today's playlist from the
- * live day snapshot, used when the transaction can't reach the server (offline).
- */
+/** The video ids to play this session, in order. */
 export async function todaysOrder(
   familyId: string,
   today: string,
   videoIds: readonly string[],
-  cached: readonly string[] | undefined,
+  cached: CachedDay,
 ): Promise<string[]> {
-  const [yesterday, dayBefore] = await Promise.all([
-    playedOn(familyId, addDays(today, -1)),
-    playedOn(familyId, addDays(today, -2)),
-  ]);
-  const excluded = [...yesterday, ...dayBefore];
-  const fresh = () => {
-    const mix = buildPlaylist(videoIds, yesterday, dayBefore);
-    logFallback(mix);
-    return mix.playlist;
-  };
+  // Today's saved mix if this TV has it, else a new one (the first press of the day).
+  const mix = cached.playlist?.length
+    ? [...cached.playlist]
+    : buildPlaylist(videoIds, await history(familyId, today));
 
   const ref = doc(db, dayDoc(familyId, today));
-  let playlist: string[];
+  let playlist = mix;
+  // This TV's own writes may not have reached the server yet.
+  let played = [...(cached.played ?? [])];
   try {
-    playlist = await runTransaction(db, async (tx) => {
-      const saved = idList((await tx.get(ref)).data()?.playlist);
-      if (saved.length > 0) return saved;
-      const mix = fresh();
-      if (mix.length > 0) tx.set(ref, { playlist: mix, updatedAt: serverTimestamp() }, { merge: true });
-      return mix;
+    const day = await runTransaction(db, async (tx) => {
+      const data = (await tx.get(ref)).data();
+      const saved = idList(data?.playlist);
+      if (saved.length === 0 && mix.length > 0)
+        tx.set(ref, { playlist: mix, updatedAt: serverTimestamp() }, { merge: true });
+      return { playlist: saved.length > 0 ? saved : mix, played: idList(data?.played) };
     });
+    playlist = day.playlist;
+    played = [...day.played, ...played];
   } catch (e) {
-    // Offline: today's saved mix if this TV has it, else a new one queued for the server.
+    // Offline: a new mix is queued for the server.
     console.warn('TaDa: playlist transaction failed', e);
-    playlist = cached && cached.length > 0 ? [...cached] : fresh();
-    if (!cached?.length && playlist.length > 0)
-      setDoc(ref, { playlist, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+    if (!cached.playlist?.length && mix.length > 0)
+      setDoc(ref, { playlist: mix, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
   }
-  return playOrder(videoIds, playlist, excluded);
+  return playOrder(videoIds, playlist, played);
 }

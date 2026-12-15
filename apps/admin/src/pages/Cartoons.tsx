@@ -10,17 +10,19 @@ import {
 } from 'firebase/firestore';
 import {
   FLAGS,
+  addDays,
   familyDoc,
   gameSettings,
   videoDoc,
   videosCol,
+  ymd,
   type UnlockRule,
   type Video,
 } from '@tada/shared';
 import { db } from '../lib/firebase';
 import { gameSettingsPatch, stepRounds } from '../lib/game';
 import { unlockLabels } from '../lib/kids';
-import type { FamilyData, WithId } from '../lib/live';
+import { useDaysSince, useNow, type FamilyData, type WithId } from '../lib/live';
 import { nextOrder, reorder } from '../lib/order';
 import { useSave } from '../lib/save';
 import {
@@ -32,6 +34,7 @@ import {
   type Verdict,
 } from '../lib/videoCheck';
 import { frameCheck } from '../lib/ytFrame';
+import { WATCHED_DAYS, watchedLately } from '../lib/watched';
 import { MAX_TITLE, fetchVideoTitle, parseYouTube, thumbnailUrl } from '../lib/youtube';
 import { Icon } from '../ui/Icon';
 import { Stepper, SubHead, Switch } from '../ui/parts';
@@ -136,7 +139,7 @@ export function Cartoons({ familyId, family, kids, videos }: FamilyData) {
 
         <section className="card">
           <h2>Videos</h2>
-          <p className="note">tada picks a different mix each day.</p>
+          <p className="note">Every video gets a turn before one comes back.</p>
           {videos.length === 0 ? (
             <p className="note">No videos yet. Paste a YouTube link below.</p>
           ) : (
@@ -184,6 +187,7 @@ export function Cartoons({ familyId, family, kids, videos }: FamilyData) {
           {videos.length > 0 && <CheckVideos familyId={familyId} videos={videos} />}
         </section>
         <AddVideo familyId={familyId} videos={videos} />
+        <WatchedLately familyId={familyId} timeZone={family.timezone} videos={videos} />
       </div>
     </>
   );
@@ -240,6 +244,34 @@ function CheckVideos({ familyId, videos }: { familyId: string; videos: WithId<Vi
       )}
       <div ref={host} className="check-frame" aria-hidden />
     </div>
+  );
+}
+
+/** Which cartoons played on each of the last days (TASK-045). */
+function WatchedLately({
+  familyId,
+  timeZone,
+  videos,
+}: {
+  familyId: string;
+  timeZone: string;
+  videos: WithId<Video>[];
+}) {
+  const today = ymd(new Date(useNow()), timeZone);
+  const days = useDaysSince(familyId, addDays(today, 1 - WATCHED_DAYS));
+  if (!days) return null;
+  const watched = watchedLately(days, videos, today);
+  return (
+    <section className="card">
+      <h2>Watched lately</h2>
+      {watched.length === 0 && <p className="note">No cartoons in the last {WATCHED_DAYS} days.</p>}
+      {watched.map((d) => (
+        <div key={d.day}>
+          <h3 className="label">{d.label}</h3>
+          <p className="note">{d.titles.join(', ')}</p>
+        </div>
+      ))}
+    </section>
   );
 }
 

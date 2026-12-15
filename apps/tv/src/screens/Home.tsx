@@ -68,6 +68,7 @@ import {
   type Warning,
 } from '@tada/shared';
 import { play, playPrompt, promptFor } from '../lib/sound';
+import { MINUTE, badgeMinutes, leftBeforeLeaving, leftMs } from '../lib/watch';
 import { useWeather, weatherView, type WeatherState } from '../lib/weather';
 import { Focusable } from '../nav/Focusable';
 import { ensureFocus, focusDefault, focusElement } from '../nav/useSpatialNav';
@@ -175,8 +176,15 @@ export function Home(props: Props) {
   const count = settings ? countdown(now, settings, tz) : null;
   const leave = settings ? leaveToday(now, settings, tz) : null;
   const cartoonMinutes = settings?.cartoonMinutes ?? 0;
-  // What's left today, for the tile and Cartoon time (the player keeps the exact count).
-  const minutesLeft = Math.max(0, cartoonMinutes - (day.data?.minutesWatched ?? 0));
+  // What's left today, for the tile and Cartoon time (the player keeps the exact count):
+  // the allowance or the time to go, whichever comes first (TASK-045).
+  const minutesLeft = badgeMinutes(
+    leftBeforeLeaving(
+      leftMs(cartoonMinutes, (day.data?.minutesWatched ?? 0) * MINUTE),
+      now,
+      leave?.at ?? null,
+    ),
+  );
   const hasVideos = (videos.data?.length ?? 0) > 0;
 
   // Team Quest (behind FLAGS.teamQuest): Play beside Watch, same lock, daily cap.
@@ -489,8 +497,10 @@ export function Home(props: Props) {
           today={today}
           videos={videos.data ?? []}
           limitMinutes={cartoonMinutes}
+          leaveAt={leave?.at ?? null}
           savedMinutes={day.data?.minutesWatched}
           playlist={day.data?.playlist}
+          played={day.data?.played}
           kids={kidList}
           registerBack={registerScreenBack}
           onExit={endChoice}
