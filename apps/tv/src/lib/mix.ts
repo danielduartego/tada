@@ -8,6 +8,8 @@
 export const PLAYED_AFTER_MS = 30_000;
 /** Rules cap `days.played` at this many ids. */
 export const MAX_PLAYED = 50;
+/** How many days of `played` the rotation looks back on. */
+export const HISTORY_DAYS = 90;
 /** Rules cap `days.playlist` at this many ids. */
 export const MAX_PLAYLIST = 200;
 
@@ -37,55 +39,67 @@ export function shuffle<T>(items: readonly T[], random: RandomInt = cryptoRandom
 
 const unique = (ids: readonly string[]) => [...new Set(ids)];
 
-export type MixFallback = 'none' | 'yesterdayOnly' | 'all';
-
-export interface Mix {
-  playlist: string[];
-  /** 'none': nothing from the last 2 days; otherwise the list was too short for that. */
-  fallback: MixFallback;
-}
-
 /**
- * Today's playlist: every video not played on either of the previous 2 days, shuffled.
- * With nothing left, exclude only yesterday's; then use every video.
+ * Today's playlist (TASK-045): a rotation over every video. Never played first, then the
+ * ones played longest ago, so a video comes back only after the others had their turn.
+ * `history` is each earlier day's `played`, oldest day first.
+ *
+ * Videos last played on the same day are shuffled, so each time round has a new order. A
+ * day where one time round ended and the next began (a video came up again) is shuffled
+ * in two parts, or a video could get two turns before another's one.
  */
 export function buildPlaylist(
   videoIds: readonly string[],
-  yesterdayPlayed: readonly string[],
-  dayBeforePlayed: readonly string[],
+  history: readonly (readonly string[])[],
   random: RandomInt = cryptoRandomInt,
-): Mix {
+): string[] {
   const all = unique(videoIds);
-  const yesterday = new Set(yesterdayPlayed);
-  const both = new Set([...yesterdayPlayed, ...dayBeforePlayed]);
-  const steps: [MixFallback, string[]][] = [
-    ['none', all.filter((id) => !both.has(id))],
-    ['yesterdayOnly', all.filter((id) => !yesterday.has(id))],
-    ['all', all],
-  ];
-  const [fallback, pick] = steps.find(([, ids]) => ids.length > 0) ?? ['none', []];
-  return { playlist: shuffle(pick, random).slice(0, MAX_PLAYLIST), fallback };
+  const exists = new Set(all);
+  /** Groups in the order played; a video stays only in the last one it's in. */
+  const groups: string[][] = [];
+  const lastGroup = new Map<string, number>();
+  let round = new Set<string>();
+  for (const day of history) {
+    groups.push([]);
+    for (const id of unique(day)) {
+      if (!exists.has(id)) continue;
+      if (round.has(id)) {
+        round = new Set();
+        groups.push([]);
+      }
+      round.add(id);
+      groups.at(-1)!.push(id);
+      lastGroup.set(id, groups.length - 1);
+    }
+  }
+  const never = all.filter((id) => !lastGroup.has(id));
+  const again = groups.flatMap((ids, i) =>
+    shuffle(
+      ids.filter((id) => lastGroup.get(id) === i),
+      random,
+    ),
+  );
+  return [...shuffle(never, random), ...again].slice(0, MAX_PLAYLIST);
 }
 
 /**
- * The order this session plays: today's playlist (videos since removed are dropped),
- * then videos added after it was built that weren't played in the last 2 days, in random
- * order. The player loops this whole list, so the playlist comes round again.
+ * The order this session plays: what's left of today's playlist (videos since removed are
+ * dropped), then videos missing from it (added since) in random order, then today's played
+ * ones, earliest first. So pressing Watch again goes on instead of starting over.
  */
 export function playOrder(
   videoIds: readonly string[],
   playlist: readonly string[],
-  excluded: readonly string[],
+  playedToday: readonly string[],
   random: RandomInt = cryptoRandomInt,
 ): string[] {
   const exists = new Set(videoIds);
-  const today = unique(playlist).filter((id) => exists.has(id));
-  const inToday = new Set(today);
-  const skip = new Set(excluded);
-  const extra = unique(videoIds).filter((id) => !inToday.has(id) && !skip.has(id));
-  const order = [...today, ...shuffle(extra, random)];
-  // Every playlist video was removed and the rest were watched lately: play them anyway.
-  return order.length > 0 ? order : shuffle(unique(videoIds), random);
+  const played = unique(playedToday).filter((id) => exists.has(id));
+  const done = new Set(played);
+  const next = unique(playlist).filter((id) => exists.has(id) && !done.has(id));
+  const known = new Set([...next, ...played]);
+  const added = unique(videoIds).filter((id) => !known.has(id));
+  return [...next, ...shuffle(added, random), ...played];
 }
 
 /** A day doc's id list (`playlist` / `played`), tolerating missing or odd values. */

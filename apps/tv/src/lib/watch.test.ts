@@ -3,6 +3,7 @@ import {
   MINUTE,
   WARN_AT_MS,
   badgeMinutes,
+  leftBeforeLeaving,
   leftMs,
   minutesToSave,
   newMeter,
@@ -89,6 +90,25 @@ describe('time left', () => {
     expect(badgeMinutes(19 * MINUTE + 1)).toBe(20);
     expect(badgeMinutes(30 * S)).toBe(1);
     expect(badgeMinutes(0)).toBe(0);
+  });
+});
+
+describe('time left before leaving (TASK-045)', () => {
+  const now = 1_000 * MINUTE;
+
+  it('is the allowance or the time to go, whichever comes first', () => {
+    expect(leftBeforeLeaving(11 * MINUTE, now, now + 6 * MINUTE)).toBe(6 * MINUTE);
+    expect(leftBeforeLeaving(11 * MINUTE, now, now + 40 * MINUTE)).toBe(11 * MINUTE);
+  });
+
+  it('is the allowance with no leave time today, or once everyone has left', () => {
+    expect(leftBeforeLeaving(11 * MINUTE, now, null)).toBe(11 * MINUTE);
+    expect(leftBeforeLeaving(11 * MINUTE, now, now - 60 * MINUTE)).toBe(11 * MINUTE);
+  });
+
+  it('is 0 at leave time, while Time to go opens', () => {
+    expect(leftBeforeLeaving(11 * MINUTE, now, now)).toBe(0);
+    expect(leftBeforeLeaving(11 * MINUTE, now, now - S)).toBe(0);
   });
 });
 

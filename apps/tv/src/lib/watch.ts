@@ -40,6 +40,18 @@ export const usedMs = (m: Meter, at: number): number =>
 export const leftMs = (limitMinutes: number, used: number): number =>
   Math.max(0, limitMinutes * MINUTE - used);
 
+/** Just after leave time still reads 0, until Time to go covers the screen. */
+const LEAVING_MS = 5_000;
+
+/**
+ * The time left to show (TASK-045): the allowance or the time to go, whichever comes
+ * first. No leave time today (null), or one already gone: the allowance.
+ */
+export function leftBeforeLeaving(allowanceMs: number, now: number, leaveAt: number | null): number {
+  if (leaveAt === null || now - leaveAt >= LEAVING_MS) return allowanceMs;
+  return Math.min(allowanceMs, Math.max(0, leaveAt - now));
+}
+
 /** Where today's meter starts: the saved minutes or this TV's exact count, whichever is more. */
 export const startingUsedMs = (savedMinutes: number | undefined, localMs: number | null): number =>
   Math.max((savedMinutes ?? 0) * MINUTE, localMs ?? 0);

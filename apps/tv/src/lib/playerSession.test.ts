@@ -68,6 +68,8 @@ function setup(over: Partial<SessionProps> = {}, order = ['a', 'b', 'c']) {
     broken: [] as [string, number][],
     reports: [] as string[],
     videoOnScreen: '',
+    left: [] as number[],
+    warn: [] as boolean[],
     log: [] as string[],
     hidden: false,
   };
@@ -94,9 +96,9 @@ function setup(over: Partial<SessionProps> = {}, order = ['a', 'b', 'c']) {
   const props: SessionProps = { videos: VIDEOS, limitMinutes: 20, savedMinutes: 0, ...over };
   const s = new PlayerSession(props, deps, {
     phase: (p) => out.phase.push(p),
-    left: () => {},
+    left: (ms) => out.left.push(ms),
     paused: () => {},
-    warn: () => {},
+    warn: (w) => out.warn.push(w),
     video: (id) => (out.videoOnScreen = id),
   });
   const frame = { replaceChildren: () => {} } as unknown as HTMLElement;
@@ -151,6 +153,48 @@ describe('one player for the whole session (TASK-026)', () => {
     s.dispose();
     expect(out.played).toEqual(['a']);
     expect(out.saved.at(-1)).toBe(1); // 1.5 playing minutes → 1 whole minute
+  });
+});
+
+describe('rotation and time to go (TASK-045)', () => {
+  it('a video shorter than 30 s counts as played when it ends', async () => {
+    const { out, open } = setup();
+    const p = await open();
+    p.emit(YT_STATE.playing);
+    vi.advanceTimersByTime(12_000);
+    p.emit(YT_STATE.ended);
+    expect(out.played).toEqual(['a']);
+    expect(out.videoOnScreen).toBe('BBBBBBBBBBB');
+  });
+
+  it('shows the time to go when it comes before the allowance, and warns at 2 minutes', async () => {
+    const { out, open } = setup({ leaveAt: Date.now() + 6 * MINUTE });
+    const p = await open();
+    expect(out.left[0]).toBe(6 * MINUTE);
+    p.emit(YT_STATE.playing);
+    vi.advanceTimersByTime(4 * MINUTE - 1000);
+    expect(out.warn).toEqual([]);
+    vi.advanceTimersByTime(1000);
+    expect(out.left.at(-1)).toBe(2 * MINUTE);
+    expect(out.warn).toEqual([true]);
+  });
+
+  it('the time to go keeps running while paused', async () => {
+    const { s, out, open } = setup({ leaveAt: Date.now() + 6 * MINUTE });
+    const p = await open();
+    p.emit(YT_STATE.playing);
+    s.toggle();
+    p.emit(YT_STATE.paused);
+    vi.advanceTimersByTime(3 * MINUTE);
+    expect(out.left.at(-1)).toBe(3 * MINUTE);
+  });
+
+  it('leave time alone never says "See you tomorrow": the allowance is not used up', async () => {
+    const { out, open } = setup({ leaveAt: Date.now() + MINUTE });
+    const p = await open();
+    p.emit(YT_STATE.playing);
+    vi.advanceTimersByTime(2 * MINUTE);
+    expect(out.phase).not.toContain('done');
   });
 });
 

@@ -6,7 +6,9 @@
  * the whole session runs in unit tests with a fake player and fake timers.
  *
  * - Only playing time counts (watch.ts meters); saved every 30 s and on dispose.
- * - A video playing 30 s goes on today's `played` (TASK-017).
+ * - A video playing 30 s, or to its end, goes on today's `played` (TASK-017).
+ * - The time shown is the allowance or the time to go, whichever comes first (TASK-045);
+ *   only the allowance ends the session (Home opens Time to go at leave time).
  * - Stalls recover in steps (stall.ts): play again, reload at the same second, skip.
  * - A video YouTube refuses is skipped; its own errors flag it (`tvError`) for the admin.
  *   A player error (5) first reloads the video once where it was.
@@ -16,6 +18,7 @@ import { PLAYED_AFTER_MS } from './mix';
 import { NO_STALL, errorMarks, stallStep, type Stall } from './stall';
 import {
   SAVE_EVERY_MS,
+  leftBeforeLeaving,
   leftMs,
   minutesToSave,
   newMeter,
@@ -74,6 +77,8 @@ export interface SessionProps {
   limitMinutes: number;
   /** days/{today}.minutesWatched when the player opened. */
   savedMinutes: number | undefined;
+  /** Today's leave time (epoch ms); null or missing when there is none. */
+  leaveAt?: number | null;
 }
 
 export const TICK_MS = 500;
@@ -141,9 +146,10 @@ export class PlayerSession {
     if (this.disposed) return;
     this.meter = newMeter(startingUsedMs(this.props.savedMinutes, local));
     this.startUsedMs = this.meter.usedMs;
-    this.prevLeft = leftMs(this.props.limitMinutes, this.meter.usedMs);
+    const allowance = leftMs(this.props.limitMinutes, this.meter.usedMs);
+    this.prevLeft = this.shownLeft(allowance);
     this.view.left(this.prevLeft);
-    if (this.prevLeft <= 0) {
+    if (allowance <= 0) {
       this.finished = true;
       this.wantPlaying = false;
       return this.view.phase('done');
@@ -240,6 +246,16 @@ export class PlayerSession {
     this.timers.add(t);
   }
 
+  private shownLeft(allowance: number): number {
+    return leftBeforeLeaving(allowance, this.deps.now(), this.props.leaveAt ?? null);
+  }
+
+  private markClip() {
+    if (!this.clipId || this.clipMarked) return;
+    this.clipMarked = true;
+    this.deps.markPlayed(this.clipId);
+  }
+
   private videoAt(i: number): SessionVideo | undefined {
     const id = this.order[i];
     if (id === undefined || this.broken.has(id)) return undefined;
@@ -296,7 +312,11 @@ export class PlayerSession {
       this.clip = pause(this.clip, now);
     }
     this.view.paused(s === YT_STATE.paused && !this.wantPlaying);
-    if (s === YT_STATE.ended) this.go(1, 'ended'); // the list loops
+    if (s === YT_STATE.ended) {
+      // Shorter than 30 s: it had its turn too, or the rotation would never move past it.
+      if (this.clip.usedMs > 0) this.markClip();
+      this.go(1, 'ended'); // the list loops
+    }
     this.check();
   }
 
@@ -364,11 +384,9 @@ export class PlayerSession {
     if (!this.meter || this.finished || this.disposed) return;
     const d = this.deps;
     const now = d.now();
-    if (this.clipId && !this.clipMarked && usedMs(this.clip, now) >= PLAYED_AFTER_MS) {
-      this.clipMarked = true;
-      d.markPlayed(this.clipId);
-    }
-    const l = leftMs(this.props.limitMinutes, usedMs(this.meter, now));
+    if (usedMs(this.clip, now) >= PLAYED_AFTER_MS) this.markClip();
+    const allowance = leftMs(this.props.limitMinutes, usedMs(this.meter, now));
+    const l = this.shownLeft(allowance);
     if (warningDue(this.prevLeft, l, this.warned)) {
       this.warned = true;
       d.chime();
@@ -377,7 +395,7 @@ export class PlayerSession {
     }
     this.prevLeft = l;
     this.view.left(l);
-    if (l <= 0) return this.finish();
+    if (allowance <= 0) return this.finish();
     if (now - this.lastSave >= SAVE_EVERY_MS) this.persist();
     if (this.lastState === YT_STATE.playing && this.player)
       this.clipAt = safe(() => this.player!.getCurrentTime(), this.clipAt);

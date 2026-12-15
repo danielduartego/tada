@@ -46,76 +46,92 @@ describe('cryptoRandomInt', () => {
   });
 });
 
-describe('buildPlaylist', () => {
+describe('buildPlaylist: a real rotation (TASK-045)', () => {
   const videos = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6'];
 
-  it("leaves out everything played on either of the last 2 days", () => {
+  it('puts videos never played first, then the ones played longest ago', () => {
     for (let i = 0; i < 30; i++) {
-      const { playlist, fallback } = buildPlaylist(videos, ['v1', 'v2'], ['v3']);
-      expect(fallback).toBe('none');
-      expect(sorted(playlist)).toEqual(['v4', 'v5', 'v6']);
+      // History is one list per day, oldest day first.
+      const list = buildPlaylist(videos, [['v1', 'v2'], ['v3']]);
+      expect(sorted(list.slice(0, 3))).toEqual(['v4', 'v5', 'v6']);
+      expect(sorted(list.slice(3, 5))).toEqual(['v1', 'v2']);
+      expect(list[5]).toBe('v3');
     }
   });
 
-  it('falls back to leaving out only yesterday', () => {
-    const { playlist, fallback } = buildPlaylist(['v1', 'v2', 'v3'], ['v1'], ['v2', 'v3']);
-    expect(fallback).toBe('yesterdayOnly');
-    expect(sorted(playlist)).toEqual(['v2', 'v3']);
+  it('goes by the last time a video played', () => {
+    expect(buildPlaylist(['v1', 'v2', 'v3'], [['v1'], ['v2'], ['v3'], ['v1']])).toEqual([
+      'v2',
+      'v3',
+      'v1',
+    ]);
   });
 
-  it('falls back to every video', () => {
-    const { playlist, fallback } = buildPlaylist(['v1', 'v2'], ['v1', 'v2'], []);
-    expect(fallback).toBe('all');
-    expect(sorted(playlist)).toEqual(['v1', 'v2']);
+  it('a video comes back only after all the others played, day after day', () => {
+    const many = Array.from({ length: 17 }, (_, i) => `v${i}`);
+    const history: string[][] = [];
+    const count = new Map(many.map((id) => [id, 0]));
+    for (let day = 0; day < 60; day++) {
+      const today = buildPlaylist(many, history).slice(0, 3 + (day % 3));
+      for (const id of today) {
+        const n = count.get(id)!;
+        expect(n).toBe(Math.min(...count.values())); // nobody is a round behind
+        count.set(id, n + 1);
+      }
+      history.push(today);
+    }
   });
 
-  it('never repeats a video', () => {
-    const { playlist } = buildPlaylist(['v1', 'v2', 'v1', 'v3', 'v2'], [], []);
-    expect(sorted(playlist)).toEqual(['v1', 'v2', 'v3']);
+  it('shuffles videos played on the same day, and the new ones', () => {
+    const orders = new Set<string>();
+    for (let i = 0; i < 200; i++) orders.add(buildPlaylist(['a', 'b', 'c'], [['a', 'b', 'c']]).join(''));
+    expect(orders.size).toBe(6);
+    expect(buildPlaylist(['a', 'b', 'c'], [], keep)).toEqual(['a', 'b', 'c']);
+    expect(buildPlaylist(['a', 'b', 'c'], [], () => 0)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('never repeats a video and ignores played ids that are no longer videos', () => {
+    expect(sorted(buildPlaylist(['v1', 'v2', 'v1'], [['gone']]))).toEqual(['v1', 'v2']);
   });
 
   it('handles an empty list and a single video', () => {
-    expect(buildPlaylist([], ['v1'], ['v2'])).toEqual({ playlist: [], fallback: 'none' });
-    expect(buildPlaylist(['v1'], [], [])).toEqual({ playlist: ['v1'], fallback: 'none' });
-    // One video, watched yesterday: it still plays today.
-    expect(buildPlaylist(['v1'], ['v1'], ['v1'])).toEqual({ playlist: ['v1'], fallback: 'all' });
-  });
-
-  it('ignores played ids that are no longer videos', () => {
-    const { playlist, fallback } = buildPlaylist(['v1', 'v2'], ['gone'], ['old']);
-    expect(fallback).toBe('none');
-    expect(sorted(playlist)).toEqual(['v1', 'v2']);
-  });
-
-  it('shuffles with the given random source', () => {
-    expect(buildPlaylist(['a', 'b', 'c'], [], [], keep).playlist).toEqual(['a', 'b', 'c']);
-    expect(buildPlaylist(['a', 'b', 'c'], [], [], () => 0).playlist).toEqual(['b', 'c', 'a']);
+    expect(buildPlaylist([], [['v1']])).toEqual([]);
+    expect(buildPlaylist(['v1'], [['v1'], ['v1']])).toEqual(['v1']);
   });
 
   it('stays within the rules cap', () => {
     const many = Array.from({ length: MAX_PLAYLIST + 30 }, (_, i) => `v${i}`);
-    expect(buildPlaylist(many, [], []).playlist).toHaveLength(MAX_PLAYLIST);
+    expect(buildPlaylist(many, [])).toHaveLength(MAX_PLAYLIST);
   });
 });
 
 describe('playOrder', () => {
-  it("plays today's playlist first, as saved", () => {
+  it("plays today's playlist as saved", () => {
     expect(playOrder(['v1', 'v2', 'v3'], ['v3', 'v1', 'v2'], [])).toEqual(['v3', 'v1', 'v2']);
   });
 
-  it('drops removed videos and adds new ones that were not watched lately', () => {
-    const order = playOrder(['v1', 'v3', 'new1', 'new2', 'late'], ['v3', 'gone', 'v1'], ['late']);
-    expect(order.slice(0, 2)).toEqual(['v3', 'v1']);
-    expect(sorted(order.slice(2))).toEqual(['new1', 'new2']);
+  it('pressing Watch again goes on with the next video, not the first (TASK-045)', () => {
+    expect(playOrder(['v1', 'v2', 'v3', 'v4'], ['v3', 'v1', 'v2', 'v4'], ['v3', 'v1'])).toEqual([
+      'v2',
+      'v4',
+      'v3',
+      'v1',
+    ]);
+  });
+
+  it('drops removed videos; ones added today play before anything repeats', () => {
+    const order = playOrder(['v1', 'v3', 'new1', 'new2'], ['v3', 'gone', 'v1'], ['v3', 'gone']);
+    expect(order[0]).toBe('v1');
+    expect(sorted(order.slice(1, 3))).toEqual(['new1', 'new2']);
+    expect(order.slice(3)).toEqual(['v3']);
   });
 
   it('never repeats a video', () => {
-    const order = playOrder(['v1', 'v2'], ['v1', 'v1', 'v2'], []);
-    expect(order).toEqual(['v1', 'v2']);
+    expect(playOrder(['v1', 'v2'], ['v1', 'v1', 'v2'], ['v1', 'v1'])).toEqual(['v2', 'v1']);
   });
 
-  it('plays recent videos when nothing else is left', () => {
-    expect(sorted(playOrder(['v1', 'v2'], ['gone'], ['v1', 'v2']))).toEqual(['v1', 'v2']);
+  it('with everything played today, starts again from the earliest', () => {
+    expect(playOrder(['v1', 'v2'], ['v1', 'v2'], ['v2', 'v1'])).toEqual(['v2', 'v1']);
     expect(playOrder([], ['v1'], [])).toEqual([]);
   });
 });

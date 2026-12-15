@@ -11,8 +11,14 @@ The player, the daily mix, playback and stalls, the slow-Firestick tip. Moved fr
 ## Daily cartoon mix (TASK-017)
 
 1. The first Watch press of the day saves `days/{today}.playlist` (video doc ids) in a transaction (`lib/todayMix.ts`); later presses, reloads and other TVs reuse it. Offline it uses the cached snapshot's playlist or builds one and queues the write.
-2. Selection is pure in `apps/tv/src/lib/mix.ts`: leave out every id in the previous 2 days' `played`, Fisher–Yates with `crypto.getRandomValues`; fallbacks: exclude only yesterday's, then all videos (logged). `playOrder` adds videos added since, then the player loops.
-3. A video playing ≥ 30 s is appended to `days/{today}.played` (`markPlayed`, arrayUnion). Rules: TVs set `playlist` once (list ≤ 200, never changed or removed); `played` grows by one id (`[A-Za-z0-9_-]{1,64}`) per write, ≤ 50, never shrinks.
+2. **Rotation (TASK-045),** pure in `apps/tv/src/lib/mix.ts`. `buildPlaylist` takes each earlier day's `played` (last 90 days, oldest first): never played first, then the ones played longest ago, so a video comes back only after the others had their turn. Same-day videos are shuffled, so each time round has a new order. `playOrder` starts every session with what's left of today's playlist, then videos added since, then today's played ones: pressing Watch again goes on, never starts over.
+3. A video playing ≥ 30 s, or to its end if shorter, is appended to `days/{today}.played` (`markPlayed`, arrayUnion). Rules: TVs set `playlist` once (list ≤ 200, never changed or removed); `played` grows by one id (`[A-Za-z0-9_-]{1,64}`) per write, ≤ 50, never shrinks.
+
+4. Admin Cartoons shows "Watched lately": the last 7 days' `played` with titles (`apps/admin/src/lib/watched.ts`).
+
+## Time left (TASK-045)
+
+`leftBeforeLeaving` (`lib/watch.ts`): the player badge, the home tile and Cartoon time show the allowance or the time to go, whichever comes first; with no leave time today, or after it, the allowance. The 2-minute warning follows the same number. Only the allowance ends a session ("See you tomorrow!"); at leave time Home opens Time to go.
 
 ## Cartoon playback (TASK-026)
 

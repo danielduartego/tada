@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Video } from '@tada/shared';
+import { appNow } from '../lib/clock';
 import { markPlayed, markVideoBroken, saveMinutesWatched } from '../lib/day';
 import type { WithId } from '../lib/live';
 import { PlayerSession, type SessionPhase } from '../lib/playerSession';
@@ -25,10 +26,14 @@ interface Props {
   videos: WithId<Video>[];
   /** Today's allowance (settings.cartoonMinutes). */
   limitMinutes: number;
+  /** Today's leave time (epoch ms), or null: the badge shows whichever comes first. */
+  leaveAt: number | null;
   /** days/{today}.minutesWatched from the server. */
   savedMinutes: number | undefined;
   /** days/{today}.playlist from the live snapshot (used offline). */
   playlist: string[] | undefined;
+  /** days/{today}.played from the live snapshot: Watch goes on after these. */
+  played: string[] | undefined;
   /** The kids, for the sleepy buddies on "See you tomorrow!". */
   kids: KidView[];
   /** Back (and OK on "See you tomorrow!") leaves through this: to the Watch or Play choice. */
@@ -50,8 +55,10 @@ export function Player({
   today,
   videos,
   limitMinutes,
+  leaveAt,
   savedMinutes,
   playlist,
+  played,
   kids,
   registerBack,
   onExit,
@@ -67,13 +74,13 @@ export function Player({
   const session = useRef<PlayerSession | null>(null);
 
   // Live props for the session; read once on open for the saved minutes and playlist.
-  const props = { videos, limitMinutes, savedMinutes };
+  const props = { videos, limitMinutes, savedMinutes, leaveAt };
   const propsRef = useRef(props);
   useEffect(() => {
     propsRef.current = props;
     session.current?.update(props);
   });
-  const playlistAtOpen = useRef(playlist);
+  const dayAtOpen = useRef({ playlist, played });
 
   useEffect(() => {
     const key = watchedKey(familyId, today);
@@ -81,13 +88,13 @@ export function Player({
       propsRef.current,
       {
         createPlayer,
-        now: () => Date.now(),
+        now: appNow,
         readLocalMs: async () => {
           const n = Number(await getPref(key));
           return Number.isFinite(n) ? n : null;
         },
         writeLocalMs: (ms) => void setPref(key, String(ms)),
-        todaysOrder: (ids) => todaysOrder(familyId, today, ids, playlistAtOpen.current),
+        todaysOrder: (ids) => todaysOrder(familyId, today, ids, dayAtOpen.current),
         saveMinutes: (m) => saveMinutesWatched(familyId, today, m),
         markPlayed: (id) => markPlayed(familyId, today, id),
         markBroken: (id, code) => markVideoBroken(familyId, id, code),
